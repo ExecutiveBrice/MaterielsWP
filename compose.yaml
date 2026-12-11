@@ -1,0 +1,66 @@
+name: materiels-wp
+
+x-wordpress-environment: &wordpress-environment
+  WORDPRESS_DB_HOST: db:3306
+  WORDPRESS_DB_NAME: "${DB_NAME:?Copiez .env.example vers .env}"
+  WORDPRESS_DB_USER: "${DB_USER:?Renseignez DB_USER dans .env}"
+  WORDPRESS_DB_PASSWORD: "${DB_PASSWORD:?Renseignez DB_PASSWORD dans .env}"
+  WORDPRESS_DEBUG: "${WORDPRESS_DEBUG:-1}"
+  WORDPRESS_TABLE_PREFIX: "${WP_TABLE_PREFIX:-wp_}"
+
+x-wordpress-volumes: &wordpress-volumes
+  - wordpress_data:/var/www/html
+  - ./materiels-wp:/var/www/html/wp-content/plugins/materiels-wp:ro
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: "${DB_NAME:?Copiez .env.example vers .env}"
+      MARIADB_USER: "${DB_USER:?Renseignez DB_USER dans .env}"
+      MARIADB_PASSWORD: "${DB_PASSWORD:?Renseignez DB_PASSWORD dans .env}"
+      MARIADB_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:?Renseignez DB_ROOT_PASSWORD dans .env}"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+
+  wordpress:
+    image: wordpress:${WP_IMAGE_TAG:-php8.3-apache}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *wordpress-environment
+    ports:
+      - "127.0.0.1:${WP_PORT:-8087}:80"
+    volumes: *wordpress-volumes
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 80) ? 0 : 1);"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  wpcli:
+    image: wordpress:cli-php8.3
+    profiles: [tools]
+    depends_on:
+      wordpress:
+        condition: service_healthy
+    entrypoint: ["wp"]
+    user: "33:33"
+    environment:
+      <<: *wordpress-environment
+      HOME: /tmp
+    volumes:
+      - wordpress_data:/var/www/html
+      - ./materiels-wp:/var/www/html/wp-content/plugins/materiels-wp:ro
+      - ./tests:/tests:ro
+
+volumes:
+  db_data:
+  wordpress_data:

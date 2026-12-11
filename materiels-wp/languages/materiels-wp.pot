@@ -1,0 +1,801 @@
+# Copyright (C) 2026 
+# This file is distributed under the GPL v2 or later.
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"POT-Creation-Date: 2026-12-10T13:36:39+00:00\n"
+"Project-Id-Version: Matériel 0.2.1\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/materiels-wp\n"
+"X-Domain: materiels-wp\n"
+"X-Generator: WP-CLI 3.0.1\n"
+
+#. Plugin Name of the plugin
+#: materiels-wp.php:3
+#: src/Admin/MaterialsPage.php:26
+#: src/Admin/MaterialsPage.php:27
+#: src/Admin/MaterialsPage.php:55
+#: templates/calendar.php:40
+#: templates/workspace.php:8
+msgid "Matériel"
+msgstr ""
+
+#. Description of the plugin
+#: materiels-wp.php:4
+msgid "Gérez et consultez le stock de matériel et ses zonages dans WordPress."
+msgstr ""
+
+#: materiels-wp.php:47
+msgid "Impossible d’installer le schéma de l’extension Matériel."
+msgstr ""
+
+#: src/Admin/MaterialsPage.php:44
+#: src/Frontend/Shortcode.php:64
+msgid "Cet inventaire est réservé aux comptes autorisés."
+msgstr ""
+
+#: src/Admin/MaterialsPage.php:57
+#: templates/workspace.php:18
+msgid "Gestion du matériel"
+msgstr ""
+
+#: src/Admin/MaterialsPage.php:58
+msgid "Fiches"
+msgstr ""
+
+#: src/Admin/MaterialsPage.php:59
+#: templates/admin-zones.php:32
+msgid "Zonages"
+msgstr ""
+
+#: src/Admin/MaterialsPage.php:62
+msgid "Modification enregistrée."
+msgstr ""
+
+#. translators: %s: shortcode for the equipment workspace.
+#: src/Admin/MaterialsPage.php:79
+#, php-format
+msgid "Pour afficher la gestion du matériel sur votre site, collez %s dans un bloc Code court sur une page WordPress."
+msgstr ""
+
+#: src/Admin/MaterialsPage.php:80
+msgid "Créer une page"
+msgstr ""
+
+#: src/Admin/MaterialsPage.php:86
+#: templates/admin-item.php:14
+msgid "Ajouter une fiche"
+msgstr ""
+
+#: src/Admin/MaterialsPage.php:98
+msgid "La gestion du stock est réservée aux administrateurs Matériel."
+msgstr ""
+
+#: src/Admin/MaterialsPage.php:104
+msgid "Action de gestion invalide."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:24
+#: templates/admin-settings.php:8
+msgid "Réglages Matériel"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:25
+msgid "Réglages"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:64
+msgid "Vous ne pouvez pas modifier le rôle Matériel de ce compte."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:71
+msgid "Rôle Matériel invalide."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:74
+msgid "Impossible d’enregistrer le rôle Matériel. Rechargez les réglages et réessayez."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:83
+msgid "Les réglages Matériel sont réservés aux administrateurs WordPress."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:89
+msgid "Aucun accès Matériel"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:90
+msgid "Utilisateur Matériel"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:91
+msgid "Administrateur Matériel"
+msgstr ""
+
+#: src/Frontend/Operations.php:68
+#: src/Service/Inventory.php:320
+msgid "Vous ne pouvez pas enregistrer cette opération."
+msgstr ""
+
+#: src/Frontend/Operations.php:78
+msgid "Opération invalide."
+msgstr ""
+
+#: src/Frontend/Shortcode.php:100
+#: templates/inventory.php:30
+msgid "Disponible"
+msgstr ""
+
+#: src/Frontend/Shortcode.php:101
+#: templates/inventory.php:31
+msgid "Emprunté"
+msgstr ""
+
+#: src/Frontend/Shortcode.php:102
+#: templates/inventory.php:32
+msgid "Réservé"
+msgstr ""
+
+#: src/Frontend/Shortcode.php:103
+#: templates/inventory.php:33
+msgid "Hors service"
+msgstr ""
+
+#: src/Frontend/Shortcode.php:109
+msgid "Emprunteur sélectionné"
+msgstr ""
+
+#: src/Repository/InventoryRepository.php:285
+msgid "Choisissez un zonage existant."
+msgstr ""
+
+#: src/Repository/InventoryRepository.php:317
+msgid "Ce zonage est encore utilisé par une fiche de matériel."
+msgstr ""
+
+#: src/Repository/InventoryRepository.php:344
+msgid "Cette entrée est introuvable."
+msgstr ""
+
+#: src/Repository/InventoryRepository.php:348
+msgid "Impossible d’enregistrer la modification."
+msgstr ""
+
+#: src/Service/Inventory.php:35
+msgid "Indiquez un nom de 1 à 150 caractères et une couleur hexadécimale à six chiffres."
+msgstr ""
+
+#: src/Service/Inventory.php:52
+msgid "Indiquez un nom de 1 à 150 caractères, un zonage et une quantité entière strictement positive (maximum 4 294 967 295)."
+msgstr ""
+
+#: src/Service/Inventory.php:71
+msgid "La quantité totale doit couvrir les unités empruntées et hors service."
+msgstr ""
+
+#: src/Service/Inventory.php:92
+msgid "Indiquez une période de calendrier dont la fin est égale ou postérieure au début."
+msgstr ""
+
+#: src/Service/Inventory.php:152
+msgid "Indiquez une quantité positive et une date de retour au moins égale au début."
+msgstr ""
+
+#: src/Service/Inventory.php:162
+msgid "La quantité demandée dépasse le stock en service."
+msgstr ""
+
+#: src/Service/Inventory.php:163
+msgid "La quantité demandée dépasse le stock disponible."
+msgstr ""
+
+#: src/Service/Inventory.php:190
+msgid "Cette réservation n’est plus ouverte."
+msgstr ""
+
+#: src/Service/Inventory.php:193
+msgid "La remise peut être enregistrée à partir de la date de début."
+msgstr ""
+
+#: src/Service/Inventory.php:196
+msgid "Le stock disponible est insuffisant pour remettre toute la quantité réservée."
+msgstr ""
+
+#: src/Service/Inventory.php:225
+msgid "Cet emprunt est déjà entièrement rapporté."
+msgstr ""
+
+#: src/Service/Inventory.php:228
+msgid "Indiquez une quantité entière strictement positive."
+msgstr ""
+
+#: src/Service/Inventory.php:231
+msgid "La quantité rapportée dépasse le solde de cet emprunt."
+msgstr ""
+
+#: src/Service/Inventory.php:251
+msgid "Indiquez une quantité hors service entière et positive ou nulle."
+msgstr ""
+
+#: src/Service/Inventory.php:262
+msgid "Seules les unités non empruntées peuvent être mises hors service."
+msgstr ""
+
+#: src/Service/Inventory.php:265
+msgid "Indiquez un motif de 1 à 500 caractères."
+msgstr ""
+
+#: src/Service/Inventory.php:280
+msgid "Cette photo est introuvable."
+msgstr ""
+
+#: src/Service/Inventory.php:334
+msgid "L’inventaire est temporairement indisponible."
+msgstr ""
+
+#: src/Service/Photo.php:13
+msgid "Le téléversement de la photo a échoué."
+msgstr ""
+
+#: src/Service/Photo.php:16
+msgid "La photo dépasse la taille maximale autorisée."
+msgstr ""
+
+#: src/Service/Photo.php:20
+msgid "Choisissez une image JPEG, PNG ou WebP de 32 mégapixels au maximum."
+msgstr ""
+
+#: src/Service/Photo.php:27
+msgid "Le recadrage de la photo est invalide."
+msgstr ""
+
+#: src/Service/Photo.php:39
+msgid "La photo doit mesurer au moins 4 × 3 pixels."
+msgstr ""
+
+#: src/Service/Photo.php:79
+msgid "Impossible de traiter cette photo."
+msgstr ""
+
+#: templates/admin-item.php:10
+msgid "Cette fiche est introuvable."
+msgstr ""
+
+#: templates/admin-item.php:12
+msgid "Créez un zonage pour pouvoir ajouter une fiche."
+msgstr ""
+
+#: templates/admin-item.php:14
+msgid "Modifier la fiche"
+msgstr ""
+
+#: templates/admin-item.php:19
+#: templates/admin-zones.php:13
+#: templates/admin-zones.php:36
+#: templates/inventory.php:27
+msgid "Nom"
+msgstr ""
+
+#: templates/admin-item.php:23
+#: templates/inventory.php:29
+msgid "Quantité totale"
+msgstr ""
+
+#: templates/admin-item.php:27
+#: templates/inventory.php:28
+#: templates/workspace.php:9
+msgid "Zonage"
+msgstr ""
+
+#: templates/admin-item.php:30
+msgid "Choisir un zonage"
+msgstr ""
+
+#: templates/admin-item.php:38
+msgid "Photo facultative"
+msgstr ""
+
+#: templates/admin-item.php:42
+msgid "Retirer la photo actuelle"
+msgstr ""
+
+#: templates/admin-item.php:43
+msgid "Remplacer la photo"
+msgstr ""
+
+#: templates/admin-item.php:46
+msgid "JPEG, PNG ou WebP. La photo est enregistrée au format 4:3."
+msgstr ""
+
+#: templates/admin-item.php:48
+msgid "Recadrage 4:3"
+msgstr ""
+
+#: templates/admin-item.php:50
+msgid "Aperçu du recadrage"
+msgstr ""
+
+#: templates/admin-item.php:52
+msgid "Zoom"
+msgstr ""
+
+#: templates/admin-item.php:53
+msgid "Position horizontale"
+msgstr ""
+
+#: templates/admin-item.php:54
+msgid "Position verticale"
+msgstr ""
+
+#: templates/admin-item.php:59
+msgid "Enregistrer la fiche"
+msgstr ""
+
+#: templates/admin-settings.php:9
+msgid "Les administrateurs WordPress ont automatiquement accès à toutes les fonctions de Matériel."
+msgstr ""
+
+#: templates/admin-settings.php:11
+msgid "Rôle Matériel enregistré."
+msgstr ""
+
+#: templates/admin-settings.php:19
+msgid "Compte WordPress"
+msgstr ""
+
+#: templates/admin-settings.php:20
+msgid "Rôle Matériel"
+msgstr ""
+
+#: templates/admin-settings.php:21
+msgid "Action"
+msgstr ""
+
+#: templates/admin-settings.php:33
+msgid "Administrateur Matériel (accès automatique)"
+msgstr ""
+
+#. translators: %s: WordPress username.
+#: templates/admin-settings.php:38
+#, php-format
+msgid "Rôle Matériel de %s"
+msgstr ""
+
+#. translators: %s: WordPress username.
+#: templates/admin-settings.php:49
+#, php-format
+msgid "Enregistrer le rôle Matériel de %s"
+msgstr ""
+
+#: templates/admin-settings.php:50
+msgid "Enregistrer"
+msgstr ""
+
+#: templates/admin-settings.php:60
+msgid "Aucun compte sur cette page."
+msgstr ""
+
+#: templates/admin-zones.php:6
+msgid "Ce zonage est introuvable."
+msgstr ""
+
+#: templates/admin-zones.php:8
+msgid "Modifier le zonage"
+msgstr ""
+
+#: templates/admin-zones.php:8
+msgid "Ajouter un zonage"
+msgstr ""
+
+#: templates/admin-zones.php:17
+#: templates/admin-zones.php:37
+msgid "Couleur"
+msgstr ""
+
+#: templates/admin-zones.php:21
+msgid "Enregistrer le zonage"
+msgstr ""
+
+#: templates/admin-zones.php:26
+msgid "Supprimer le zonage"
+msgstr ""
+
+#: templates/admin-zones.php:28
+msgid "Retour aux zonages"
+msgstr ""
+
+#: templates/calendar.php:6
+#: templates/month.php:14
+msgid "Programmé"
+msgstr ""
+
+#: templates/calendar.php:7
+#: templates/month.php:15
+#: templates/operations.php:126
+msgid "En cours"
+msgstr ""
+
+#: templates/calendar.php:8
+#: templates/month.php:16
+msgid "En dépassement"
+msgstr ""
+
+#: templates/calendar.php:9
+#: templates/month.php:17
+msgid "Terminé"
+msgstr ""
+
+#: templates/calendar.php:10
+#: templates/month.php:18
+msgid "Retour"
+msgstr ""
+
+#: templates/calendar.php:14
+msgid "Calendrier du matériel"
+msgstr ""
+
+#: templates/calendar.php:24
+msgid "Du"
+msgstr ""
+
+#: templates/calendar.php:27
+msgid "Au"
+msgstr ""
+
+#: templates/calendar.php:30
+msgid "Afficher la période"
+msgstr ""
+
+#: templates/calendar.php:35
+#: templates/month.php:86
+msgid "Aucune opération sur cette période."
+msgstr ""
+
+#: templates/calendar.php:41
+#: templates/operations.php:25
+#: templates/workspace.php:11
+msgid "Emprunteur"
+msgstr ""
+
+#: templates/calendar.php:42
+#: templates/operations.php:37
+msgid "Début"
+msgstr ""
+
+#: templates/calendar.php:43
+#: templates/operations.php:40
+msgid "Retour prévu"
+msgstr ""
+
+#: templates/calendar.php:44
+msgid "Fin au calendrier"
+msgstr ""
+
+#: templates/calendar.php:45
+#: templates/operations.php:34
+#: templates/operations.php:115
+msgid "Quantité"
+msgstr ""
+
+#: templates/calendar.php:46
+msgid "À rendre"
+msgstr ""
+
+#: templates/calendar.php:47
+msgid "État"
+msgstr ""
+
+#: templates/inventory.php:14
+#: templates/workspace.php:52
+msgid "Aucun matériel dans l’inventaire."
+msgstr ""
+
+#: templates/inventory.php:25
+msgid "Photo"
+msgstr ""
+
+#: templates/inventory.php:34
+msgid "Opérations"
+msgstr ""
+
+#. translators: %s: material name.
+#: templates/inventory.php:68
+#, php-format
+msgid "Opérations pour %s"
+msgstr ""
+
+#: templates/inventory.php:70
+msgid "Voir les opérations"
+msgstr ""
+
+#: templates/month.php:32
+msgid "Calendrier mensuel"
+msgstr ""
+
+#: templates/month.php:33
+msgid "Navigation du calendrier"
+msgstr ""
+
+#: templates/month.php:35
+msgid "Mois précédent"
+msgstr ""
+
+#: templates/month.php:37
+msgid "Mois courant"
+msgstr ""
+
+#: templates/month.php:39
+msgid "Mois suivant"
+msgstr ""
+
+#: templates/month.php:46
+msgid "Les pastilles indiquent le nombre d’opérations par jour."
+msgstr ""
+
+#. translators: %s: number of operations on this day.
+#: templates/month.php:74
+#, php-format
+msgid "%s opération"
+msgid_plural "%s opérations"
+msgstr[0] ""
+msgstr[1] ""
+
+#: templates/month.php:88
+msgid "Opérations du mois"
+msgstr ""
+
+#. translators: 1: start date, 2: end date.
+#: templates/month.php:101
+#, php-format
+msgid "Du %1$s au %2$s"
+msgstr ""
+
+#. translators: %s: number of units.
+#: templates/month.php:106
+#, php-format
+msgid "%s unité"
+msgid_plural "%s unités"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: remaining quantity, 2: due date.
+#: templates/month.php:112
+#, php-format
+msgid "%1$s à rendre · retour prévu le %2$s"
+msgstr ""
+
+#: templates/operations.php:8
+msgid "Le serveur n’a pas confirmé le résultat. Rechargez la fiche pour vérifier le journal avant de réessayer."
+msgstr ""
+
+#: templates/operations.php:10
+msgid "Revenir à l’inventaire"
+msgstr ""
+
+#: templates/operations.php:12
+msgid "Opération enregistrée."
+msgstr ""
+
+#: templates/operations.php:14
+msgid "Aucune modification enregistrée."
+msgstr ""
+
+#: templates/operations.php:18
+msgid "Emprunter ou réserver"
+msgstr ""
+
+#: templates/operations.php:20
+msgid "Choisissez une date de début future pour réserver."
+msgstr ""
+
+#: templates/operations.php:27
+msgid "Choisir un emprunteur"
+msgstr ""
+
+#: templates/operations.php:45
+msgid "Enregistrer le prêt"
+msgstr ""
+
+#: templates/operations.php:46
+msgid "Enregistrer la réservation"
+msgstr ""
+
+#: templates/operations.php:47
+msgid "Enregistrer la demande"
+msgstr ""
+
+#. translators: 1: reservation number, 2: borrower name, 3: quantity, 4: start date, 5: due date.
+#: templates/operations.php:56
+#, php-format
+msgid "Réservation n°%1$s de %2$s (%3$s), du %4$s au %5$s"
+msgstr ""
+
+#: templates/operations.php:61
+msgid "Enregistrer la remise"
+msgstr ""
+
+#: templates/operations.php:65
+msgid "Annuler la réservation"
+msgstr ""
+
+#: templates/operations.php:67
+msgid "Confirmer l’annulation"
+msgstr ""
+
+#. translators: 1: loan number, 2: borrower name, 3: remaining quantity.
+#: templates/operations.php:79
+#, php-format
+msgid "Emprunt n°%1$s de %2$s (%3$s à rendre)"
+msgstr ""
+
+#: templates/operations.php:82
+msgid "Quantité rapportée"
+msgstr ""
+
+#: templates/operations.php:85
+msgid "Enregistrer le retour"
+msgstr ""
+
+#: templates/operations.php:91
+msgid "Ajuster le hors service"
+msgstr ""
+
+#: templates/operations.php:93
+msgid "Quantité hors service"
+msgstr ""
+
+#: templates/operations.php:96
+msgid "Motif de la modification"
+msgstr ""
+
+#: templates/operations.php:99
+msgid "Enregistrer le hors service"
+msgstr ""
+
+#: templates/operations.php:103
+msgid "Journal des opérations"
+msgstr ""
+
+#: templates/operations.php:105
+msgid "Aucune opération enregistrée."
+msgstr ""
+
+#: templates/operations.php:113
+msgid "Date (Paris)"
+msgstr ""
+
+#: templates/operations.php:114
+msgid "Opération"
+msgstr ""
+
+#: templates/operations.php:116
+msgid "Enregistré par"
+msgstr ""
+
+#: templates/operations.php:126
+msgid "Rapporté"
+msgstr ""
+
+#. translators: 1: loan number, 2: borrower name, 3: start date, 4: due date, 5: status.
+#: templates/operations.php:128
+#, php-format
+msgid "Emprunt n°%1$s de %2$s, du %3$s au %4$s (%5$s)"
+msgstr ""
+
+#. translators: %s: reservation number.
+#: templates/operations.php:131
+#, php-format
+msgid "Remise de la réservation n°%s."
+msgstr ""
+
+#: templates/operations.php:135
+msgid "Annulée"
+msgstr ""
+
+#: templates/operations.php:136
+msgid "Remise enregistrée"
+msgstr ""
+
+#: templates/operations.php:137
+msgid "Réservée"
+msgstr ""
+
+#. translators: 1: reservation number, 2: borrower name, 3: start date, 4: due date, 5: status.
+#: templates/operations.php:140
+#, php-format
+msgid "Réservation n°%1$s de %2$s, du %3$s au %4$s (%5$s)"
+msgstr ""
+
+#. translators: 1: reservation number, 2: borrower name.
+#: templates/operations.php:143
+#, php-format
+msgid "Annulation de la réservation n°%1$s de %2$s"
+msgstr ""
+
+#. translators: 1: loan number, 2: borrower name.
+#: templates/operations.php:146
+#, php-format
+msgid "Retour de l’emprunt n°%1$s de %2$s"
+msgstr ""
+
+#. translators: 1: previous out-of-service quantity, 2: new quantity, 3: reason.
+#: templates/operations.php:149
+#, php-format
+msgid "Hors service de %1$s à %2$s. %3$s"
+msgstr ""
+
+#. translators: %s: operation quantity, which can be signed.
+#: templates/operations.php:159
+#, php-format
+msgid "Quantité %s"
+msgstr ""
+
+#. translators: %s: name of the person who recorded an operation.
+#: templates/operations.php:161
+#, php-format
+msgid "Enregistré par %s"
+msgstr ""
+
+#: templates/workspace.php:8
+msgid "Tous les matériels"
+msgstr ""
+
+#: templates/workspace.php:9
+msgid "Tous les zonages"
+msgstr ""
+
+#: templates/workspace.php:10
+msgid "Statut"
+msgstr ""
+
+#: templates/workspace.php:10
+msgid "Tous les statuts"
+msgstr ""
+
+#: templates/workspace.php:11
+msgid "Tous les emprunteurs"
+msgstr ""
+
+#: templates/workspace.php:19
+msgid "Aller au calendrier"
+msgstr ""
+
+#: templates/workspace.php:22
+msgid "Catalogue"
+msgstr ""
+
+#: templates/workspace.php:41
+msgid "Filtrer"
+msgstr ""
+
+#: templates/workspace.php:43
+msgid "Effacer les filtres"
+msgstr ""
+
+#: templates/workspace.php:48
+msgid "Le filtre par emprunteur est temporairement indisponible."
+msgstr ""
+
+#: templates/workspace.php:52
+msgid "Aucun matériel ne correspond aux filtres."
+msgstr ""
+
+#. translators: %s: total stock quantity.
+#: templates/workspace.php:75
+#, php-format
+msgid "%s en stock au total"
+msgstr ""
+
+#. translators: %s: material name.
+#: templates/workspace.php:77
+#, php-format
+msgid "Ouvrir la fiche de %s"
+msgstr ""
+
+#: templates/workspace.php:77
+msgid "Ouvrir la fiche"
+msgstr ""

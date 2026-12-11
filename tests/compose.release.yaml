@@ -1,0 +1,9 @@
+services:
+  wordpress:
+    volumes: !override
+      - wordpress_data:/var/www/html
+  wpcli:
+    volumes: !override
+      - wordpress_data:/var/www/html
+      - ./tests:/tests:ro
+      - ./dist:/packages:ro
