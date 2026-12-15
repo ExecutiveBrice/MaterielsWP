@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Matériel
  * Description: Gérez et consultez le stock de matériel et ses zonages dans WordPress.
- * Version: 0.2.1
+ * Version: 0.3.2
  * Requires at least: 6.7
  * Requires PHP: 8.3
  * License: GPL v2 or later
@@ -38,6 +38,7 @@ require_once __DIR__ . '/src/Rest/InventoryController.php';
 require_once __DIR__ . '/src/Security/Access.php';
 require_once __DIR__ . '/src/Security/PrivateResponse.php';
 require_once __DIR__ . '/src/Service/Inventory.php';
+require_once __DIR__ . '/src/Service/Availability.php';
 require_once __DIR__ . '/src/Service/Photo.php';
 
 register_activation_hook(
@@ -74,6 +75,6 @@ register_activation_hook(
 
 	if ( is_admin() ) {
 		( new MaterialsPage( $inventory, __FILE__, $operations ) )->register();
-		( new SettingsPage() )->register();
+		( new SettingsPage( $inventory, __FILE__ ) )->register();
 	}
 } )();

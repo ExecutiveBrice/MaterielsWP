@@ -15,6 +15,7 @@ final class Access {
 	private const LEGACY_ADMIN = 'materiels_wp_logistics';
 
 	public const VIEW                  = 'materiels_wp_view';
+	public const MANAGE_EVENTS         = 'materiels_wp_manage_events';
 	public const MANAGE_STOCK          = 'materiels_wp_manage_stock';
 	public const BORROW                = 'materiels_wp_borrow';
 	public const MANAGE_LOAN           = 'materiels_wp_manage_loan';
@@ -22,7 +23,7 @@ final class Access {
 	public const CHANGE_OUT_OF_SERVICE = 'materiels_wp_change_out_of_service';
 
 	public static function map_capability( array $required, string $action, int $user_id, array $args ): array {
-		$actions = array( self::VIEW, self::MANAGE_STOCK, self::BORROW, self::MANAGE_LOAN, self::LIST_BORROWERS, self::CHANGE_OUT_OF_SERVICE );
+		$actions = array( self::VIEW, self::MANAGE_EVENTS, self::MANAGE_STOCK, self::BORROW, self::MANAGE_LOAN, self::LIST_BORROWERS, self::CHANGE_OUT_OF_SERVICE );
 		if ( ! in_array( $action, $actions, true ) ) {
 			return $required;
 		}
@@ -33,7 +34,7 @@ final class Access {
 
 		$allowed = match ( $action ) {
 			self::VIEW => '' !== $role,
-			self::MANAGE_STOCK, self::LIST_BORROWERS, self::CHANGE_OUT_OF_SERVICE => $admin,
+			self::MANAGE_EVENTS, self::MANAGE_STOCK, self::LIST_BORROWERS, self::CHANGE_OUT_OF_SERVICE => $admin,
 			self::BORROW, self::MANAGE_LOAN => '' !== $role && self::can_access_loan( $action, $user_id, $args[0] ?? null, $admin ),
 		};
 

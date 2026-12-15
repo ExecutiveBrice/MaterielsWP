@@ -70,6 +70,10 @@ final class Inventory {
 				if ( $fields['quantity'] < $stock['borrowed'] + $stock['out_of_service'] ) {
 					return $this->conflict( __( 'La quantité totale doit couvrir les unités empruntées et hors service.', 'materiels-wp' ) );
 				}
+				$check = $this->check_capacity( $id, $fields['quantity'] - $stock['out_of_service'] );
+				if ( is_wp_error( $check ) ) {
+					return $check;
+				}
 				return $this->repository->save_item( $id, $fields );
 			}
 		);
@@ -108,25 +112,30 @@ final class Inventory {
 
 		foreach ( $entries as &$entry ) {
 			$entry['remaining'] = null;
+			$planned_end = $entry['event_end_at']
+				? ( new \DateTimeImmutable( $entry['event_end_at'], $utc ) )->modify( '-1 second' )->setTimezone( $paris )->format( 'Y-m-d' )
+				: $entry['due_date'];
 			if ( 'return' === $entry['kind'] ) {
 				$entry['status'] = 'returned';
 				$entry['start_date'] = $entry['end_date'] = self::paris_date( $entry['recorded_at'], $paris );
 			} elseif ( 'reserve' === $entry['kind'] ) {
 				$entry['status'] = 'scheduled';
-				$entry['end_date'] = $entry['due_date'];
+				$entry['end_date'] = $planned_end;
 			} else {
 				$entry['remaining'] = $entry['quantity'] - (int) $entry['returned'];
 				if ( 0 === $entry['remaining'] ) {
 					$entry['status'] = 'completed';
 					$entry['end_date'] = self::paris_date( $entry['last_return'], $paris );
 				} else {
-					$entry['status'] = $entry['due_date'] < $today_iso ? 'overdue' : 'in_progress';
-					$entry['end_date'] = max( $entry['due_date'], $today_iso );
+					$overdue = $entry['event_end_at'] ? $entry['event_end_at'] <= gmdate( 'Y-m-d H:i:s' ) : $entry['due_date'] < $today_iso;
+					$entry['status'] = $overdue ? 'overdue' : 'in_progress';
+					$entry['end_date'] = max( $planned_end, $today_iso );
 				}
 			}
 			unset( $entry['returned'], $entry['last_return'], $entry['previous_quantity'], $entry['reason'] );
 		}
 		unset( $entry );
+		$entries = array_values( array_filter( $entries, static fn ( array $entry ): bool => $entry['start_date'] <= $end && $entry['end_date'] >= $start ) );
 		usort( $entries, static fn ( array $a, array $b ): int => array( $a['start_date'], $a['item_name'], $a['id'] ) <=> array( $b['start_date'], $b['item_name'], $b['id'] ) );
 		return $entries;
 	}
@@ -135,41 +144,192 @@ final class Inventory {
 		return ( new \DateTimeImmutable( $utc_timestamp, new \DateTimeZone( 'UTC' ) ) )->setTimezone( $paris )->format( 'Y-m-d' );
 	}
 
-	public function borrow( int $id, array $input ): int|\WP_Error {
+	public function events(): array|\WP_Error {
+		if ( ! Schema::is_current() ) {
+			return $this->unavailable();
+		}
+		$events = $this->repository->events();
+		return is_wp_error( $events ) ? $events : array_map( array( $this, 'event_types' ), $events );
+	}
+
+	private function event_types( array $event ): array {
+		$event['id'] = (int) $event['id'];
+		$event['borrower_id'] = (int) $event['borrower_id'];
+		foreach ( array( 'start', 'end' ) as $key ) {
+			$event[ $key . '_local' ] = ( new \DateTimeImmutable( $event[ $key . '_at' ], new \DateTimeZone( 'UTC' ) ) )->setTimezone( new \DateTimeZone( 'Europe/Paris' ) )->format( 'Y-m-d\TH:i' );
+		}
+		return $event;
+	}
+
+	public function create_event( array $input ): int|\WP_Error {
+		if ( ! current_user_can( Access::MANAGE_EVENTS ) ) {
+			return $this->forbidden();
+		}
 		$borrower_id = $this->integer( $input['borrower_id'] ?? get_current_user_id(), 1, PHP_INT_MAX );
-		if ( false === $borrower_id || ! current_user_can( Access::BORROW, $borrower_id ) ) {
+		if ( ! $borrower_id || ! current_user_can( Access::BORROW, $borrower_id ) ) {
 			return $this->forbidden();
 		}
 		if ( ! Schema::is_current() ) {
 			return $this->unavailable();
 		}
-		$borrower = get_userdata( $borrower_id );
-		$quantity = $this->integer( $input['quantity'] ?? null, 1, self::MAX_QUANTITY );
-		$today = self::today();
-		$start = $input['start_date'] ?? $today->format( 'Y-m-d' );
-		$due = $input['due_date'] ?? $today->modify( '+1 day' )->format( 'Y-m-d' );
-		if ( false === $quantity || ! $this->valid_date( $start ) || ! $this->valid_date( $due ) || $due < $start ) {
-			return $this->invalid( __( 'Indiquez une quantité positive et une date de retour au moins égale au début.', 'materiels-wp' ) );
-		}
+		$fields = $this->event_fields( $input );
+		return is_wp_error( $fields ) ? $fields : $this->repository->create_event( $fields + array(
+			'borrower_id' => $borrower_id, 'borrower_name' => get_userdata( $borrower_id )->display_name,
+		) );
+	}
 
-		return $this->repository->with_locked_item(
-			$id,
-			function ( array $stock ) use ( $id, $borrower, $quantity, $start, $due ): int|\WP_Error {
-				$reservation = $start > self::today()->format( 'Y-m-d' );
-				$limit = $reservation ? $stock['quantity'] - $stock['out_of_service'] : $stock['available'];
-				if ( $quantity > $limit ) {
-					return $this->conflict( $reservation
-						? __( 'La quantité demandée dépasse le stock en service.', 'materiels-wp' )
-						: __( 'La quantité demandée dépasse le stock disponible.', 'materiels-wp' ) );
-				}
-				return $this->record( $id, $reservation ? 'reserve' : 'loan', $quantity, array(
-					'borrower_id'   => (int) $borrower->ID,
-					'borrower_name' => $borrower->display_name,
-					'start_date'    => $start,
-					'due_date'      => $due,
-				) );
-			}
+	public function editable_events( array|\WP_Error $events ): array|\WP_Error {
+		if ( ! current_user_can( Access::MANAGE_EVENTS ) ) {
+			return $this->forbidden();
+		}
+		$actor = get_current_user_id();
+		$now = gmdate( 'Y-m-d H:i:s' );
+		return is_wp_error( $events ) ? $events : array_filter(
+			$events,
+			static fn ( array $event ): bool => self::owns_upcoming_event( $event, $actor, $now )
 		);
+	}
+
+	private static function owns_upcoming_event( array $event, int $actor, string $now ): bool {
+		return (int) $event['borrower_id'] === $actor && $event['start_at'] > $now;
+	}
+
+	public function update_event( int $id, array $input ): int|\WP_Error {
+		if ( ! current_user_can( Access::MANAGE_EVENTS ) ) {
+			return $this->forbidden();
+		}
+		if ( ! Schema::is_current() ) {
+			return $this->unavailable();
+		}
+		$borrower_id = $this->integer( $input['borrower_id'] ?? null, 1, PHP_INT_MAX );
+		return $this->repository->update_event(
+			$id,
+			function ( array $event ) use ( $borrower_id, $input ): array|\WP_Error {
+				$now = gmdate( 'Y-m-d H:i:s' );
+				if ( ! self::owns_upcoming_event( $event, get_current_user_id(), $now ) ) {
+					return $this->forbidden();
+				}
+				$fields = $this->event_fields( $input, $this->event_types( $event ) );
+				if ( is_wp_error( $fields ) ) {
+					return $fields;
+				}
+				if ( $fields['start_at'] <= $now ) {
+					return $this->invalid( __( 'Choisissez une date et une heure de début à venir.', 'materiels-wp' ) );
+				}
+				$borrower_name = $event['borrower_name'];
+				if ( $borrower_id !== (int) $event['borrower_id'] ) {
+					if ( ! $borrower_id || ! current_user_can( Access::BORROW, $borrower_id ) ) {
+						return $this->forbidden();
+					}
+					$borrower_name = get_userdata( $borrower_id )->display_name;
+				}
+				return $fields + array( 'borrower_id' => $borrower_id, 'borrower_name' => $borrower_name );
+			},
+			$this->check_capacity(...)
+		);
+	}
+
+	private function event_fields( array $input, array $original = array() ): array|\WP_Error {
+		$name = $this->name( $input['name'] ?? '' );
+		$fields = array( 'name' => $name );
+		foreach ( array( 'start', 'end' ) as $boundary ) {
+			$value = $input[ $boundary . '_at' ] ?? null;
+			// Preserve the original UTC offset when a repeated local time was left as is.
+			$fields[ $boundary . '_at' ] = isset( $original[ $boundary . '_local' ] ) && $value === $original[ $boundary . '_local' ]
+				? $original[ $boundary . '_at' ]
+				: $this->local_datetime( $value );
+		}
+		if ( ! $name || ! $fields['start_at'] || ! $fields['end_at'] || $fields['end_at'] <= $fields['start_at'] ) {
+			return $this->invalid( __( 'Indiquez un nom et des dates avec horaires valides (minutes 00 ou 30), avec une fin après le début (heure de Paris).', 'materiels-wp' ) );
+		}
+		return $fields;
+	}
+
+	private function local_datetime( mixed $value ): ?string {
+		if ( ! is_string( $value ) || ! preg_match( '/^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9]{2}:(00|30)$/D', $value ) ) {
+			return null;
+		}
+		$date = \DateTimeImmutable::createFromFormat( '!Y-m-d\TH:i', $value, new \DateTimeZone( 'Europe/Paris' ) );
+		return $date && $date->format( 'Y-m-d\TH:i' ) === $value
+			? $date->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ) : null;
+	}
+
+	public function event_items( int $event_id ): array|\WP_Error {
+		if ( ! Schema::is_current() ) {
+			return $this->unavailable();
+		}
+		$event = $this->repository->event( $event_id );
+		$items = $this->list_items();
+		if ( is_wp_error( $event ) || is_wp_error( $items ) ) {
+			return is_wp_error( $event ) ? $event : $items;
+		}
+		foreach ( $items as &$item ) {
+			$remaining = $this->available_for_event( $item['id'], $item['quantity'] - $item['out_of_service'], $event );
+			if ( is_wp_error( $remaining ) ) {
+				return $remaining;
+			}
+			$item['available_for_event'] = $remaining;
+			$journal = $this->journal( $item['id'] );
+			if ( is_wp_error( $journal ) ) {
+				return $journal;
+			}
+			$item['event_operations'] = array_values( array_filter( $journal, static fn ( array $op ): bool => $op['event_id'] === $event_id
+				&& ( 'loan' === $op['kind'] || ( 'reserve' === $op['kind'] && 'handed_over' !== $op['status'] ) ) ) );
+		}
+		unset( $item );
+		return $items;
+	}
+
+	private function available_for_event( int $item_id, int $capacity, array $event ): int|\WP_Error {
+		if ( $event['end_at'] <= gmdate( 'Y-m-d H:i:s' ) ) {
+			return 0;
+		}
+		$commitments = $this->repository->commitments( $item_id );
+		return is_wp_error( $commitments ) ? $commitments : Availability::remaining(
+			$capacity, $commitments, $event['start_at'], $event['end_at'], gmdate( 'Y-m-d H:i:s' )
+		);
+	}
+
+	private function check_capacity( int $item_id, int $capacity ): true|\WP_Error {
+		$commitments = $this->repository->commitments( $item_id );
+		if ( is_wp_error( $commitments ) ) {
+			return $commitments;
+		}
+		$now = gmdate( 'Y-m-d H:i:s' );
+		$peak = PHP_INT_MAX - Availability::remaining( PHP_INT_MAX, $commitments, $now, '9999-12-31 23:59:59', $now );
+		return $peak <= $capacity ? true : $this->conflict( __( 'Le stock doit couvrir le matériel déjà affecté aux évènements.', 'materiels-wp' ) );
+	}
+
+	public function borrow( int $id, array $input ): int|\WP_Error {
+		if ( ! Schema::is_current() ) {
+			return $this->unavailable();
+		}
+		$event_id = $this->integer( $input['event_id'] ?? null, 1, PHP_INT_MAX );
+		$quantity = $this->integer( $input['quantity'] ?? null, 1, self::MAX_QUANTITY );
+		if ( ! $event_id || ! $quantity ) {
+			return $this->invalid( __( 'Choisissez un évènement et une quantité entière positive.', 'materiels-wp' ) );
+		}
+		return $this->repository->with_locked_item( $id, function ( array $stock, array $event ) use ( $id, $quantity ): int|\WP_Error {
+			if ( ! current_user_can( Access::BORROW, (int) $event['borrower_id'] ) ) {
+				return $this->forbidden();
+			}
+			if ( $event['end_at'] <= gmdate( 'Y-m-d H:i:s' ) ) {
+				return $this->conflict( __( 'Cet évènement est terminé.', 'materiels-wp' ) );
+			}
+			$available = $this->available_for_event( $id, $stock['quantity'] - $stock['out_of_service'], $event );
+			if ( is_wp_error( $available ) ) {
+				return $available;
+			}
+			if ( $quantity > $available ) {
+				return $this->conflict( __( 'La quantité demandée est indisponible sur le créneau de cet évènement.', 'materiels-wp' ) );
+			}
+			$local = $this->event_types( $event );
+			return $this->record( $id, 'reserve', $quantity, array(
+				'event_id' => (int) $event['id'],
+				'borrower_id' => (int) $event['borrower_id'], 'borrower_name' => $event['borrower_name'],
+				'start_date' => substr( $local['start_local'], 0, 10 ), 'due_date' => substr( $local['end_local'], 0, 10 ),
+			) );
+		}, $event_id );
 	}
 
 	public function transition_reservation( int $id, int $reservation_id, bool $handover ): int|\WP_Error {
@@ -189,6 +349,16 @@ final class Inventory {
 				if ( 'scheduled' !== $reservation['status'] ) {
 					return $this->conflict( __( 'Cette réservation n’est plus ouverte.', 'materiels-wp' ) );
 				}
+				if ( $handover && $reservation['event_id'] ) {
+					$event = $this->repository->event( $reservation['event_id'] );
+					if ( is_wp_error( $event ) ) {
+						return $event;
+					}
+					$now = gmdate( 'Y-m-d H:i:s' );
+					if ( $now < $event['start_at'] || $now >= $event['end_at'] ) {
+						return $this->conflict( __( 'La remise doit avoir lieu pendant le créneau de l’évènement.', 'materiels-wp' ) );
+					}
+				}
 				if ( $handover && $reservation['start_date'] > self::today()->format( 'Y-m-d' ) ) {
 					return $this->conflict( __( 'La remise peut être enregistrée à partir de la date de début.', 'materiels-wp' ) );
 				}
@@ -197,6 +367,7 @@ final class Inventory {
 				}
 				return $this->record( $id, $handover ? 'loan' : 'cancel', $reservation['quantity'], array(
 					'reservation_id' => $reservation_id,
+					'event_id'       => $reservation['event_id'],
 					'borrower_id'    => $reservation['borrower_id'],
 					'borrower_name'  => $reservation['borrower_name'],
 					'start_date'     => $reservation['start_date'],
@@ -232,6 +403,7 @@ final class Inventory {
 				}
 				return $this->record( $id, 'return', $quantity, array(
 					'loan_id'       => $loan_id,
+					'event_id'      => $loan['event_id'],
 					'borrower_id'   => $loan['borrower_id'],
 					'borrower_name' => $loan['borrower_name'],
 				) );
@@ -260,6 +432,10 @@ final class Inventory {
 				}
 				if ( $quantity > $stock['quantity'] - $stock['borrowed'] ) {
 					return $this->conflict( __( 'Seules les unités non empruntées peuvent être mises hors service.', 'materiels-wp' ) );
+				}
+				$check = $this->check_capacity( $id, $stock['quantity'] - $quantity );
+				if ( is_wp_error( $check ) ) {
+					return $check;
 				}
 				if ( ! preg_match( '/^.{1,500}$/u', $reason ) ) {
 					return $this->invalid( __( 'Indiquez un motif de 1 à 500 caractères.', 'materiels-wp' ) );

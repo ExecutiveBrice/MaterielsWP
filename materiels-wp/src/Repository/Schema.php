@@ -7,7 +7,7 @@ namespace MaterielsWP\Repository;
 defined( 'ABSPATH' ) || exit;
 
 final class Schema {
-	private const VERSION = 4;
+	private const VERSION = 5;
 	private const OPTION  = 'materiels_wp_schema_version';
 
 	public static function table( \wpdb $db, string $suffix ): string {
@@ -32,6 +32,14 @@ final class Schema {
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		$charset = $wpdb->get_charset_collate();
 		$tables  = array(
+			'events' => 'id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				name varchar(150) NOT NULL,
+				start_at datetime NOT NULL,
+				end_at datetime NOT NULL,
+				borrower_id bigint(20) unsigned NOT NULL,
+				borrower_name varchar(250) NOT NULL,
+				PRIMARY KEY  (id),
+				KEY period (start_at,end_at)',
 			'zones' => 'id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 				name varchar(150) NOT NULL,
 				color char(7) NOT NULL,
@@ -47,6 +55,7 @@ final class Schema {
 				KEY name (name)',
 			'operations' => 'id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 				item_id bigint(20) unsigned NOT NULL,
+				event_id bigint(20) unsigned DEFAULT NULL,
 				kind varchar(10) NOT NULL,
 				loan_id bigint(20) unsigned DEFAULT NULL,
 				reservation_id bigint(20) unsigned DEFAULT NULL,
@@ -63,6 +72,7 @@ final class Schema {
 				PRIMARY KEY  (id),
 				KEY item_kind (item_id,kind,id),
 				KEY loan_id (loan_id),
+				KEY event_id (event_id),
 				UNIQUE KEY reservation_id (reservation_id)',
 		);
 

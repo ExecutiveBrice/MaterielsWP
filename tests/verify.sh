@@ -38,6 +38,8 @@ wp plugin is-active materiels-wp
 stack exec -T wordpress find wp-content/plugins/materiels-wp -name '*.php' -exec php -l '{}' ';'
 
 fixtures="$(wp eval-file /tests/fixtures.php "$password")"
+wp eval-file /tests/availability.php
+wp eval-file /tests/calendar-hours.php
 wp eval-file /tests/fixtures.php legacy
 wp eval-file /tests/fixtures.php retained
 wp eval-file /tests/fixtures.php race

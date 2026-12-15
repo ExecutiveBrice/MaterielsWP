@@ -12,8 +12,11 @@ defined( 'ABSPATH' ) || exit;
 
 final class Shortcode {
 	public const TAG = 'materiels_wp';
+	public const CATALOGUE_TAG = 'materiels_wp_catalogue';
+	public const CALENDAR_TAG = 'materiels_wp_calendrier';
 	private const MONTH = 'materiels_wp_month';
 	private const FILTERS = array(
+		'search'   => 'materiels_wp_search',
 		'item'     => 'materiels_wp_filter_item',
 		'zone'     => 'materiels_wp_filter_zone',
 		'status'   => 'materiels_wp_filter_status',
@@ -23,7 +26,9 @@ final class Shortcode {
 	public function __construct( private Inventory $inventory, private Operations $operations, private string $plugin_file ) {}
 
 	public function register(): void {
-		add_shortcode( self::TAG, array( $this, 'render' ) );
+		foreach ( array( self::TAG, self::CATALOGUE_TAG, self::CALENDAR_TAG ) as $tag ) {
+			add_shortcode( $tag, array( $this, 'render' ) );
+		}
 		add_action( 'send_headers', array( $this, 'protect_shortcode_pages' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_for_page' ) );
 	}
@@ -44,8 +49,12 @@ final class Shortcode {
 		global $wp_query;
 
 		foreach ( $wp_query->posts ?? array() as $post ) {
-			if ( $post instanceof \WP_Post && has_shortcode( $post->post_content, self::TAG ) ) {
-				return true;
+			if ( $post instanceof \WP_Post ) {
+				foreach ( array( self::TAG, self::CATALOGUE_TAG, self::CALENDAR_TAG ) as $tag ) {
+					if ( has_shortcode( $post->post_content, $tag ) ) {
+						return true;
+					}
+				}
 			}
 		}
 		return false;
@@ -57,7 +66,9 @@ final class Shortcode {
 		wp_enqueue_script( self::TAG, plugins_url( 'assets/workspace.js', $this->plugin_file ), array(), (string) filemtime( $assets . 'workspace.js' ), true );
 	}
 
-	public function render(): string {
+	public function render( $attributes = array(), $content = null, string $tag = self::TAG ): string {
+		$calendar_only = self::CALENDAR_TAG === $tag;
+		$show_calendar = self::CATALOGUE_TAG !== $tag;
 		PrivateResponse::prevent_page_cache();
 
 		if ( ! current_user_can( Access::VIEW ) ) {
@@ -65,20 +76,46 @@ final class Shortcode {
 		}
 
 		$this->enqueue_assets();
-		$items = $this->inventory->list_items();
-		if ( is_wp_error( $items ) ) {
-			return '<p role="alert">' . esc_html( $items->get_error_message() ) . '</p>';
-		}
-
-		$by_id = array_column( $items, null, 'id' );
-		$operations_item = $by_id[ $this->query_value( Operations::ITEM_PARAM ) ] ?? null;
 		$today = Inventory::today();
 		$month = $this->query_value( self::MONTH );
 		$first = preg_match( '/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/D', $month )
 			? new \DateTimeImmutable( $month . '-01', $today->getTimezone() )
 			: $today->modify( 'first day of this month' );
 		$last = $first->modify( 'last day of this month' );
-		$entries = $this->inventory->calendar( $first->format( 'Y-m-d' ), $last->format( 'Y-m-d' ) );
+		$entries = $show_calendar ? $this->inventory->calendar( $first->format( 'Y-m-d' ), $last->format( 'Y-m-d' ) ) : array();
+
+		if ( $calendar_only ) {
+			$events = $this->inventory->events();
+			ob_start();
+			require __DIR__ . '/../../templates/month.php';
+			return (string) ob_get_clean();
+		}
+
+		$items = $this->inventory->list_items();
+		if ( is_wp_error( $items ) ) {
+			return '<p role="alert">' . esc_html( $items->get_error_message() ) . '</p>';
+		}
+		$events = $this->inventory->events();
+		$can_manage_events = current_user_can( Access::MANAGE_EVENTS );
+		if ( $can_manage_events ) {
+			$editable_events = $this->inventory->editable_events( $events );
+			$editor_asset = dirname( $this->plugin_file ) . '/assets/event-editor.js';
+			wp_enqueue_script( 'materiels-wp-event-editor', plugins_url( 'assets/event-editor.js', $this->plugin_file ), array(), (string) filemtime( $editor_asset ), true );
+		}
+		$event_id = $this->query_value( Operations::EVENT_PARAM );
+		$selected_event = is_wp_error( $events ) ? null : ( array_column( $events, null, 'id' )[ $event_id ] ?? null );
+		$event_error = is_wp_error( $events ) ? $events : null;
+		if ( $selected_event ) {
+			$event_items = $this->inventory->event_items( $selected_event['id'] );
+			if ( is_wp_error( $event_items ) ) {
+				$event_error = $event_items;
+			} else {
+				$items = $event_items;
+			}
+		}
+
+		$by_id = array_column( $items, null, 'id' );
+		$operations_item = $by_id[ $this->query_value( Operations::ITEM_PARAM ) ] ?? null;
 		$activity = $this->inventory->active_borrowers();
 		$borrowers = array();
 		$active_by_item = array();
@@ -88,6 +125,9 @@ final class Shortcode {
 		}
 		foreach ( is_wp_error( $entries ) ? array() : $entries as $entry ) {
 			$borrowers[ $entry['borrower_id'] ] ??= $entry['borrower_name'];
+		}
+		foreach ( is_wp_error( $events ) ? array() : $events as $event ) {
+			$borrowers[ $event['borrower_id'] ] ??= $event['borrower_name'];
 		}
 		natcasesort( $borrowers );
 		$zones = array();
@@ -109,9 +149,12 @@ final class Shortcode {
 			$borrowers[ $borrower ] ??= __( 'Emprunteur sélectionné', 'materiels-wp' );
 		}
 		$matches_item = static fn ( array $item ): bool =>
-			( '' === $filters['item'] || (string) $item['id'] === $filters['item'] )
+			( '' === trim( $filters['search'] ) || str_contains(
+				strtolower( remove_accents( $item['name'] ) ), strtolower( remove_accents( trim( $filters['search'] ) ) )
+			) )
+			&& ( '' === $filters['item'] || (string) $item['id'] === $filters['item'] )
 			&& ( '' === $filters['zone'] || (string) $item['zone']['id'] === $filters['zone'] )
-			&& ( '' === $status || $item[ $status ] > 0 );
+			&& ( '' === $status || ( 'available' === $status && isset( $item['available_for_event'] ) ? $item['available_for_event'] : $item[ $status ] ) > 0 );
 		$visible = array_filter(
 			$items,
 			static function ( array $item ) use ( $matches_item, $active_by_item, $borrower, $status ): bool {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MaterielsWP\Admin;
 
 use MaterielsWP\Security\Access;
+use MaterielsWP\Service\Inventory;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -13,20 +14,31 @@ final class SettingsPage {
 	private const ACTION = 'materiels_wp_save_role';
 	private const PAGE_SIZE = 25;
 
+	public function __construct( private Inventory $inventory, private string $plugin_file ) {}
+
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'add_menu' ), 20 );
 		add_action( 'admin_post_' . self::ACTION, array( $this, 'save' ) );
 	}
 
 	public function add_menu(): void {
-		add_submenu_page(
+		$hook = add_submenu_page(
 			'materiels-wp',
-			__( 'Réglages Matériel', 'materiels-wp' ),
-			__( 'Réglages', 'materiels-wp' ),
+			__( 'Rôles Matériel', 'materiels-wp' ),
+			__( 'Rôles Matériel', 'materiels-wp' ),
 			Access::WORDPRESS_ADMIN,
 			self::SLUG,
 			array( $this, 'render' )
 		);
+		if ( $hook ) {
+			add_action( 'load-' . $hook, array( $this, 'load_assets' ) );
+		}
+	}
+
+	public function load_assets(): void {
+		$assets = dirname( $this->plugin_file ) . '/assets/';
+		wp_enqueue_style( 'materiels-wp-event-editor', plugins_url( 'assets/workspace.css', $this->plugin_file ), array(), (string) filemtime( $assets . 'workspace.css' ) );
+		wp_enqueue_script( 'materiels-wp-event-editor', plugins_url( 'assets/event-editor.js', $this->plugin_file ), array(), (string) filemtime( $assets . 'event-editor.js' ), true );
 	}
 
 	public function render(): void {
@@ -42,6 +54,8 @@ final class SettingsPage {
 		);
 		$users = $query->get_results();
 		$roles = self::roles();
+		$wp_role_names = wp_roles()->get_names();
+		$editable_events = $this->inventory->editable_events( $this->inventory->events() );
 		$pagination = paginate_links(
 			array(
 				'base'    => self::url() . '&paged=%#%',

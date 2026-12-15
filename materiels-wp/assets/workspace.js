@@ -23,23 +23,93 @@
     window.addEventListener('hashchange', focusDestination);
     window.addEventListener('load', () => window.requestAnimationFrame(focusDestination), { once: true });
 
+    const dialog = workspace.querySelector('[data-mwp-event-dialog]');
+    const info = workspace.querySelector('[data-mwp-event-info]');
+    const catalogue = workspace.querySelector('#materiels-wp-catalogue');
+    if (dialog && typeof dialog.showModal === 'function') {
+        const content = dialog.querySelector('[data-mwp-event-content]');
+        const infoForm = info?.querySelector('form');
+        const materialTrigger = workspace.querySelector('[data-mwp-event-open="materials"]');
+        const finish = dialog.querySelector('[data-mwp-event-finish]');
+        let restoreContent = null;
+        let opener = null;
+
+        function openEvent(step, trigger) {
+            const panel = step === 'info' ? infoForm : (materialTrigger && catalogue);
+            if (!panel || dialog.open) {
+                return;
+            }
+            opener = trigger;
+            const placeholder = document.createComment('event-panel');
+            panel.before(placeholder);
+            content.append(panel);
+            const filterForm = step === 'materials' ? panel.querySelector('form[method="get"]') : null;
+            const clearLink = filterForm?.querySelector('a');
+            const filterAction = filterForm?.getAttribute('action');
+            const clearHref = clearLink?.getAttribute('href');
+            if (filterForm) {
+                filterForm.setAttribute('action', '#materiels-wp-event-materials');
+            }
+            if (clearLink) {
+                const url = new URL(clearLink.href);
+                url.hash = 'materiels-wp-event-materials';
+                clearLink.href = url.href;
+            }
+            restoreContent = () => {
+                placeholder.replaceWith(panel);
+                if (filterForm) {
+                    filterForm.setAttribute('action', filterAction);
+                }
+                if (clearLink) {
+                    clearLink.setAttribute('href', clearHref);
+                }
+            };
+            dialog.querySelectorAll('[data-mwp-step]').forEach((item) => {
+                if (item.dataset.mwpStep === step) {
+                    item.setAttribute('aria-current', 'step');
+                } else {
+                    item.removeAttribute('aria-current');
+                }
+            });
+            finish.hidden = step !== 'materials';
+            dialog.showModal();
+            document.documentElement.classList.add('mwp-modal-open');
+            (panel.querySelector('[role="status"], input:not([type="hidden"]), select') || finish).focus();
+        }
+
+        if (infoForm) {
+            info.hidden = true;
+        }
+        workspace.querySelectorAll('[data-mwp-event-open]').forEach((button) => {
+            button.hidden = false;
+            button.addEventListener('click', () => openEvent(button.dataset.mwpEventOpen, button));
+        });
+        dialog.querySelectorAll('[data-mwp-event-close]').forEach((button) => {
+            button.addEventListener('click', () => dialog.close());
+        });
+        dialog.addEventListener('close', () => {
+            restoreContent?.();
+            restoreContent = null;
+            document.documentElement.classList.remove('mwp-modal-open');
+            if (window.location.hash === '#materiels-wp-event-materials') {
+                const url = new URL(window.location.href);
+                url.hash = 'materiels-wp-event';
+                window.history.replaceState(window.history.state, '', url);
+            }
+            opener?.focus();
+        });
+        function resumeMaterials() {
+            if (window.location.hash === '#materiels-wp-event-materials') {
+                openEvent('materials', materialTrigger);
+            }
+        }
+        window.addEventListener('hashchange', resumeMaterials);
+        resumeMaterials();
+    }
+
     const fiche = workspace.querySelector('[data-mwp-nonce]');
     if (!fiche) {
         return;
-    }
-
-    const loanButton = fiche.querySelector('[data-mwp-today]');
-    if (loanButton) {
-        const start = loanButton.form.elements.start_date;
-        const due = loanButton.form.elements.due_date;
-        function updateDates() {
-            due.min = start.value;
-            loanButton.textContent = start.value > loanButton.dataset.mwpToday
-                ? loanButton.dataset.mwpReservation
-                : loanButton.dataset.mwpLoan;
-        }
-        start.addEventListener('input', updateDates);
-        updateDates();
     }
 
     let pending = false;
@@ -75,7 +145,7 @@
 
         const fields = new FormData(form);
         const body = new URLSearchParams();
-        for (const name of ['quantity', 'borrower_id', 'start_date', 'due_date', 'reason']) {
+        for (const name of ['quantity', 'event_id', 'reason']) {
             if (fields.has(name)) {
                 body.set(name, fields.get(name));
             }

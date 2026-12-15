@@ -16,6 +16,26 @@ final class InventoryController {
 	public function __construct( private Inventory $inventory ) {}
 
 	public function register(): void {
+		register_rest_route( self::NAMESPACE, '/evenements', array(
+			array(
+				'methods' => \WP_REST_Server::READABLE,
+				'callback' => fn () => $this->inventory->events(),
+				'permission_callback' => array( $this, 'can_view' ),
+			),
+			array(
+				'methods' => \WP_REST_Server::CREATABLE,
+				'callback' => function ( \WP_REST_Request $request ) {
+					$result = $this->inventory->create_event( $request->get_params() );
+					return is_wp_error( $result ) ? $result : new \WP_REST_Response( array( 'event_id' => $result ), 201 );
+				},
+				'permission_callback' => static fn (): bool => current_user_can( Access::MANAGE_EVENTS ),
+			),
+		) );
+		register_rest_route( self::NAMESPACE, '/evenements/(?P<event_id>[1-9][0-9]*)/materiels', array(
+			'methods' => \WP_REST_Server::READABLE,
+			'callback' => fn ( \WP_REST_Request $request ) => $this->inventory->event_items( self::url_id( $request, 'event_id' ) ),
+			'permission_callback' => array( $this, 'can_view' ),
+		) );
 		register_rest_route(
 			self::NAMESPACE,
 			'/materiels',

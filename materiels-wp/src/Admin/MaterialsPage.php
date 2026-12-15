@@ -79,6 +79,10 @@ final class MaterialsPage {
 						<?php echo sprintf( esc_html__( 'Pour afficher la gestion du matériel sur votre site, collez %s dans un bloc Code court sur une page WordPress.', 'materiels-wp' ), '<code>[' . esc_html( Shortcode::TAG ) . ']</code>' ); ?>
 						<a href="<?php echo esc_url( admin_url( 'post-new.php?post_type=page' ) ); ?>"><?php esc_html_e( 'Créer une page', 'materiels-wp' ); ?></a>
 					</p>
+					<p>
+						<?php /* translators: 1: catalogue shortcode, 2: calendar shortcode. */ ?>
+						<?php echo sprintf( esc_html__( 'Pour deux pages distinctes, utilisez %1$s pour la recherche et la réservation et %2$s pour le calendrier.', 'materiels-wp' ), '<code>[' . esc_html( Shortcode::CATALOGUE_TAG ) . ']</code>', '<code>[' . esc_html( Shortcode::CALENDAR_TAG ) . ']</code>' ); ?>
+					</p>
 					<?php
 				}
 				if ( $can_manage ) {

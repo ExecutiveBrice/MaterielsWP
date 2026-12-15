@@ -13,11 +13,12 @@ function expect( bool $value, string $message ): void {
 $zones = $wpdb->prefix . 'materiels_wp_zones';
 $items = $wpdb->prefix . 'materiels_wp_items';
 $operations = $wpdb->prefix . 'materiels_wp_operations';
+$events = $wpdb->prefix . 'materiels_wp_events';
 expect( 'mwp_test_' === $wpdb->prefix, 'Le test doit utiliser le préfixe isolé.' );
 
 if ( 'snapshot' === $args[0] ) {
 	$state = array();
-	foreach ( array( $zones, $items, $operations ) as $table ) {
+	foreach ( array( $zones, $items, $operations, $events ) as $table ) {
 		$state[ $table ] = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY id', $table ), ARRAY_A );
 		expect( ! empty( $state[ $table ] ) && ! $wpdb->last_error, "Données de recette absentes : $table." );
 	}
@@ -35,7 +36,7 @@ if ( 'snapshot' === $args[0] ) {
 	return;
 }
 
-expect( 4 === (int) get_option( 'materiels_wp_schema_version' ), 'Version de schéma incorrecte.' );
+expect( 5 === (int) get_option( 'materiels_wp_schema_version' ), 'Version de schéma incorrecte.' );
 
 foreach ( array( $zones, $items, $operations ) as $table ) {
 	$status = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $table ) ) );
@@ -158,7 +159,7 @@ foreach ( $users as $name => $id ) {
 	$has_access = 'subscriber' !== $name;
 
 	expect( $has_access === current_user_can( Access::VIEW ), "$name : consultation." );
-	foreach ( array( Access::MANAGE_STOCK, Access::CHANGE_OUT_OF_SERVICE, Access::LIST_BORROWERS ) as $action ) {
+	foreach ( array( Access::MANAGE_EVENTS, Access::MANAGE_STOCK, Access::CHANGE_OUT_OF_SERVICE, Access::LIST_BORROWERS ) as $action ) {
 		expect( $admin === current_user_can( $action ), "$name : échec pour $action." );
 	}
 	expect( $has_access === current_user_can( Access::BORROW, $id ), "$name : création pour soi." );
@@ -187,4 +188,14 @@ $page = wp_insert_post(
 );
 expect( $page > 0, 'Impossible de créer la page du shortcode.' );
 
-echo wp_json_encode( array( 'page' => $page, 'subscriber' => $users['subscriber'], 'both' => $users['both'], 'wp_admin' => $users['wp-admin'] ) );
+$pages = array();
+foreach ( array( 'catalogue', 'calendrier' ) as $view ) {
+	$pages[ $view ] = wp_insert_post( array(
+		'post_title'   => $view,
+		'post_content' => '[materiels_wp_' . $view . ']',
+		'post_status'  => 'publish',
+		'post_type'    => 'page',
+	) );
+	expect( $pages[ $view ] > 0, 'Impossible de créer la page ' . $view );
+}
+echo wp_json_encode( array( 'page' => $page, 'pages' => $pages, 'subscriber' => $users['subscriber'], 'both' => $users['both'], 'wp_admin' => $users['wp-admin'] ) );

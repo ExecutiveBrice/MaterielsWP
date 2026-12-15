@@ -13,6 +13,105 @@ final class InventoryRepository {
 
 	public function __construct( private \wpdb $db ) {}
 
+	public function create_event( array $fields ): int|\WP_Error {
+		$table = Schema::table( $this->db, 'events' );
+		return $this->saved_id( $table, 0, $this->db->insert( $table, $fields, array( '%s', '%s', '%s', '%d', '%s' ) ) );
+	}
+
+	public function events(): array|\WP_Error {
+		$rows = $this->db->get_results( $this->db->prepare(
+			'SELECT * FROM %i ORDER BY start_at, id', Schema::table( $this->db, 'events' )
+		), ARRAY_A );
+		return $this->db->last_error ? $this->write_failed() : $rows;
+	}
+
+	public function event( int $id, bool $lock = false ): array|\WP_Error {
+		$row = $this->db->get_row( $this->db->prepare(
+			'SELECT * FROM %i WHERE id = %d' . ( $lock ? ' FOR UPDATE' : '' ), Schema::table( $this->db, 'events' ), $id
+		), ARRAY_A );
+		return $this->db->last_error ? $this->write_failed() : ( $row ?: $this->not_found() );
+	}
+
+	public function update_event( int $id, callable $changes, callable $validate ): int|\WP_Error {
+		return $this->transaction( function () use ( $id, $changes, $validate ): int|\WP_Error {
+			$event = $this->event( $id, true );
+			if ( is_wp_error( $event ) ) {
+				return $event;
+			}
+			$fields = $changes( $event );
+			if ( is_wp_error( $fields ) ) {
+				return $fields;
+			}
+			$dates_changed = $event['start_at'] !== $fields['start_at'] || $event['end_at'] !== $fields['end_at'];
+			$sync_reservations = $dates_changed || (int) $event['borrower_id'] !== $fields['borrower_id'];
+			$operations = Schema::table( $this->db, 'operations' );
+			if ( $sync_reservations ) {
+				$items = $this->db->get_col( $this->db->prepare(
+					"SELECT id FROM %i
+					WHERE id IN (SELECT item_id FROM %i WHERE event_id = %d AND kind IN ('reserve', 'loan'))
+					ORDER BY id FOR UPDATE",
+					Schema::table( $this->db, 'items' ), $operations, $id
+				) );
+				if ( $this->db->last_error ) {
+					return $this->write_failed();
+				}
+			}
+			$table = Schema::table( $this->db, 'events' );
+			$result = $this->db->update( $table, $fields, array( 'id' => $id ), array( '%s', '%s', '%s', '%d', '%s' ), array( '%d' ) );
+			if ( false === $result ) {
+				return $this->write_failed();
+			}
+			if ( ! $sync_reservations ) {
+				return $id;
+			}
+			if ( $dates_changed ) {
+				foreach ( $items as $item_id ) {
+					$stock = $this->locked_stock( (int) $item_id );
+					if ( is_wp_error( $stock ) ) {
+						return $stock;
+					}
+					$check = $validate( (int) $item_id, $stock['quantity'] - $stock['out_of_service'] );
+					if ( is_wp_error( $check ) ) {
+						return $check;
+					}
+				}
+			}
+			// Closed reservations and recorded loans retain their original journal entries.
+			$paris = new \DateTimeZone( 'Europe/Paris' );
+			$utc = new \DateTimeZone( 'UTC' );
+			$result = $this->db->query( $this->db->prepare(
+				"UPDATE %i AS reservation LEFT JOIN %i AS transition ON transition.reservation_id = reservation.id
+				SET reservation.start_date = %s, reservation.due_date = %s,
+					reservation.borrower_id = %d, reservation.borrower_name = %s
+				WHERE reservation.event_id = %d AND reservation.kind = 'reserve' AND transition.id IS NULL",
+				$operations, $operations,
+				( new \DateTimeImmutable( $fields['start_at'], $utc ) )->setTimezone( $paris )->format( 'Y-m-d' ),
+				( new \DateTimeImmutable( $fields['end_at'], $utc ) )->setTimezone( $paris )->format( 'Y-m-d' ),
+				$fields['borrower_id'], $fields['borrower_name'], $id
+			) );
+			return false === $result ? $this->write_failed() : $id;
+		}, true );
+	}
+
+	/** Outstanding loans and reservations, including records predating events. */
+	public function commitments( int $item_id ): array|\WP_Error {
+		$table = Schema::table( $this->db, 'operations' );
+		$rows = $this->db->get_results( $this->db->prepare(
+			"SELECT op.id, op.kind, op.quantity - COALESCE(ret.returned, 0) AS quantity,
+				op.start_date, op.due_date,
+				CASE WHEN op.kind = 'loan' THEN LEAST(event.start_at, op.recorded_at) ELSE event.start_at END AS start_at,
+				event.end_at
+			FROM %i AS op
+			LEFT JOIN %i AS event ON event.id = op.event_id
+			LEFT JOIN (SELECT loan_id, SUM(quantity) AS returned FROM %i WHERE kind = 'return' GROUP BY loan_id) AS ret ON ret.loan_id = op.id
+			WHERE op.item_id = %d AND (
+				(op.kind = 'reserve' AND NOT EXISTS (SELECT 1 FROM %i AS transition WHERE transition.reservation_id = op.id))
+				OR (op.kind = 'loan' AND op.quantity > COALESCE(ret.returned, 0))
+			)", $table, Schema::table( $this->db, 'events' ), $table, $item_id, $table
+		), ARRAY_A );
+		return $this->db->last_error ? $this->write_failed() : $rows;
+	}
+
 	public function list_items(): ?array {
 		$operations = Schema::table( $this->db, 'operations' );
 		$rows = $this->db->get_results(
@@ -62,13 +161,14 @@ final class InventoryRepository {
 		$table = Schema::table( $this->db, 'operations' );
 		$rows = $this->db->get_results(
 			$this->db->prepare(
-				'SELECT operation.*, transition.kind AS transition_kind
+				'SELECT operation.*, transition.kind AS transition_kind, event.name AS event_name
 				FROM %i AS item
 				LEFT JOIN %i AS operation ON operation.item_id = item.id
 				LEFT JOIN %i AS transition ON transition.reservation_id = operation.id
+				LEFT JOIN %i AS event ON event.id = operation.event_id
 				WHERE item.id = %d ORDER BY operation.id DESC',
 				Schema::table( $this->db, 'items' ),
-				$table, $table,
+				$table, $table, Schema::table( $this->db, 'events' ),
 				$item_id
 			),
 			ARRAY_A
@@ -126,9 +226,10 @@ final class InventoryRepository {
 		$table = Schema::table( $this->db, 'operations' );
 		$rows = $this->db->get_results(
 			$this->db->prepare(
-				"SELECT op.*, item.name AS item_name, returns.returned, returns.last_return
+				"SELECT op.*, item.name AS item_name, event.name AS event_name, event.start_at AS event_start_at, event.end_at AS event_end_at, returns.returned, returns.last_return
 				FROM %i AS op
 				INNER JOIN %i AS item ON item.id = op.item_id
+				LEFT JOIN %i AS event ON event.id = op.event_id
 				LEFT JOIN (
 					SELECT loan_id, SUM(quantity) AS returned, MAX(recorded_at) AS last_return
 					FROM %i WHERE kind = 'return' GROUP BY loan_id
@@ -139,12 +240,14 @@ final class InventoryRepository {
 							SELECT 1 FROM %i AS transition WHERE transition.reservation_id = op.id
 						))
 						OR (op.kind = 'loan' AND (
-							(COALESCE(returns.returned, 0) < op.quantity AND GREATEST(op.due_date, %s) >= %s)
+							(COALESCE(returns.returned, 0) < op.quantity AND (
+								GREATEST(op.due_date, %s) >= %s OR event.end_at > %s
+							))
 							OR (returns.returned = op.quantity AND returns.last_return >= %s)
 						))
 					))",
-				$table, Schema::table( $this->db, 'items' ), $table,
-				$utc_start, $utc_end, $end, $start, $table, $today, $start, $utc_start
+				$table, Schema::table( $this->db, 'items' ), Schema::table( $this->db, 'events' ), $table,
+				$utc_start, $utc_end, $end, $start, $table, $today, $start, $utc_start, $utc_start
 			),
 			ARRAY_A
 		);
@@ -179,30 +282,46 @@ final class InventoryRepository {
 		return $this->saved_id( Schema::table( $this->db, 'operations' ), 0, $result );
 	}
 
-	public function with_locked_item( int $id, callable $operation ): int|\WP_Error {
+	public function with_locked_item( int $id, callable $operation, int $event_id = 0 ): int|\WP_Error {
+		return $this->transaction( function () use ( $id, $operation, $event_id ): int|\WP_Error {
+			$event = $event_id ? $this->event( $event_id, true ) : null;
+			if ( is_wp_error( $event ) ) {
+				return $event;
+			}
+			// Event edits and reservations take the event lock before any item locks.
+			$stock = $this->locked_stock( $id );
+			return is_wp_error( $stock ) ? $stock : $operation( $stock, $event );
+		} );
+	}
+
+	private function locked_stock( int $id ): array|\WP_Error {
+		$quantity = $this->db->get_var(
+			$this->db->prepare( 'SELECT quantity FROM %i WHERE id = %d FOR UPDATE', Schema::table( $this->db, 'items' ), $id )
+		);
+		if ( null === $quantity ) {
+			return $this->db->last_error ? $this->write_failed() : $this->not_found();
+		}
+		$row = $this->db->get_row(
+			$this->db->prepare(
+				'SELECT ' . self::STOCK_COLUMNS . ' FROM %i WHERE item_id = %d',
+				Schema::table( $this->db, 'operations' ), $id
+			),
+			ARRAY_A
+		);
+		return $row ? self::stock( $row + array( 'quantity' => $quantity ) ) : $this->write_failed();
+	}
+
+	private function transaction( callable $operation, bool $read_committed = false ): int|\WP_Error {
+		// Rescheduling checks the ledger after acquiring all item locks, including concurrent handovers.
+		if ( $read_committed && false === $this->db->query( 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED' ) ) {
+			return $this->write_failed();
+		}
 		if ( false === $this->db->query( 'START TRANSACTION' ) ) {
 			return $this->write_failed();
 		}
 		$committed = false;
 		try {
-			// All stock mutations lock the same fiche before reading the ledger.
-			$quantity = $this->db->get_var(
-				$this->db->prepare( 'SELECT quantity FROM %i WHERE id = %d FOR UPDATE', Schema::table( $this->db, 'items' ), $id )
-			);
-			if ( null === $quantity ) {
-				return $this->db->last_error ? $this->write_failed() : $this->not_found();
-			}
-			$row = $this->db->get_row(
-				$this->db->prepare(
-					'SELECT ' . self::STOCK_COLUMNS . ' FROM %i WHERE item_id = %d',
-					Schema::table( $this->db, 'operations' ), $id
-				),
-				ARRAY_A
-			);
-			if ( ! $row ) {
-				return $this->write_failed();
-			}
-			$result = $operation( self::stock( $row + array( 'quantity' => $quantity ) ) );
+			$result = $operation();
 			if ( is_wp_error( $result ) ) {
 				return $result;
 			}
@@ -228,7 +347,7 @@ final class InventoryRepository {
 	}
 
 	private static function operation_types( array $entry ): array {
-		foreach ( array( 'id', 'item_id', 'loan_id', 'reservation_id', 'quantity', 'previous_quantity', 'borrower_id', 'actor_id' ) as $key ) {
+		foreach ( array( 'id', 'item_id', 'event_id', 'loan_id', 'reservation_id', 'quantity', 'previous_quantity', 'borrower_id', 'actor_id' ) as $key ) {
 			$entry[ $key ] = null === $entry[ $key ] ? null : (int) $entry[ $key ];
 		}
 		if ( 'reserve' === $entry['kind'] && array_key_exists( 'transition_kind', $entry ) ) {

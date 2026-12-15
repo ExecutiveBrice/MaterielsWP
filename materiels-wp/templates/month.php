@@ -1,8 +1,14 @@
 <?php
 
+use MaterielsWP\Frontend\Operations;
+
 defined( 'ABSPATH' ) || exit;
 
-$calendar_url = remove_query_arg( array( 'materiels_wp_calendar_start', 'materiels_wp_calendar_end', 'materiels_wp_recorded' ) );
+$discarded_params = array( 'materiels_wp_calendar_start', 'materiels_wp_calendar_end', 'materiels_wp_recorded' );
+if ( $calendar_only ) {
+	$discarded_params = array_merge( $discarded_params, array_values( self::FILTERS ), array( Operations::EVENT_PARAM, Operations::ITEM_PARAM ) );
+}
+$calendar_url = remove_query_arg( $discarded_params );
 $previous = $first->modify( '-1 month' )->format( 'Y-m' );
 $next = $first->modify( '+1 month' )->format( 'Y-m' );
 $today_iso = $today->format( 'Y-m-d' );
@@ -27,9 +33,39 @@ if ( ! is_wp_error( $entries ) ) {
 		}
 	}
 }
+$month_start = $first->format( 'Y-m-d' ) . 'T00:00';
+$month_end = $last->modify( '+1 day' )->format( 'Y-m-d' ) . 'T00:00';
+$month_events = is_wp_error( $events ) ? array() : array_filter(
+	$events,
+	static fn ( array $event ): bool => $event['start_local'] < $month_end && $event['end_local'] > $month_start
+);
+if ( $calendar_only ) {
+	require __DIR__ . '/month-grid.php';
+	return;
+}
+$match_material = $filters['search'] || $filters['item'] || $filters['zone'] || $status;
+$event_ids = is_wp_error( $entries ) ? array() : array_column( $entries, 'event_id' );
+$month_events = array_filter(
+	$month_events,
+	static fn ( array $event ): bool => ( ! $borrower || $event['borrower_id'] === $borrower )
+		&& ( ! $match_material || in_array( $event['id'], $event_ids, true ) )
+);
 ?>
 <section class="mwp-panel" id="materiels-wp-calendar" aria-labelledby="materiels-wp-calendar-title" tabindex="-1">
 	<h3 id="materiels-wp-calendar-title"><?php esc_html_e( 'Calendrier mensuel', 'materiels-wp' ); ?></h3>
+	<?php if ( is_wp_error( $events ) ) : ?>
+		<p role="alert"><?php echo esc_html( $events->get_error_message() ); ?></p>
+	<?php else : ?>
+		<h4><?php esc_html_e( 'Évènements du mois', 'materiels-wp' ); ?></h4>
+		<ul class="mwp-agenda">
+			<?php foreach ( $month_events as $event ) : ?>
+				<li>
+					<a href="<?php echo esc_url( add_query_arg( \MaterielsWP\Frontend\Operations::EVENT_PARAM, $event['id'], remove_query_arg( array( \MaterielsWP\Frontend\Operations::ITEM_PARAM, 'materiels_wp_recorded' ) ) ) . '#materiels-wp-event' ); ?>"><?php echo esc_html( $event['name'] ); ?></a>
+					<p><?php echo esc_html( str_replace( 'T', ' ', $event['start_local'] ) . ' → ' . str_replace( 'T', ' ', $event['end_local'] ) . ' · ' . $event['borrower_name'] ); ?></p>
+				</li>
+			<?php endforeach; ?>
+		</ul>
+	<?php endif; ?>
 	<nav class="mwp-actions" aria-label="<?php esc_attr_e( 'Navigation du calendrier', 'materiels-wp' ); ?>">
 		<?php if ( '0999-12' !== $previous ) : ?>
 			<a href="<?php echo esc_url( add_query_arg( self::MONTH, $previous, $calendar_url ) . '#materiels-wp-calendar' ); ?>"><?php esc_html_e( 'Mois précédent', 'materiels-wp' ); ?></a>
@@ -41,7 +77,8 @@ if ( ! is_wp_error( $entries ) ) {
 	</nav>
 	<?php if ( is_wp_error( $entries ) ) : ?>
 		<p role="alert"><?php echo esc_html( $entries->get_error_message() ); ?></p>
-	<?php else : ?>
+	<?php endif; ?>
+	<?php if ( ! is_wp_error( $entries ) ) : ?>
 		<?php if ( $entries ) : ?>
 			<p class="mwp-calendar-legend"><?php esc_html_e( 'Les pastilles indiquent le nombre d’opérations par jour.', 'materiels-wp' ); ?></p>
 		<?php endif; ?>
@@ -75,6 +112,11 @@ if ( ! is_wp_error( $entries ) ) {
 											?></span>
 										</span>
 									<?php endif; ?>
+									<?php foreach ( $month_events as $event ) : ?>
+										<?php if ( substr( $event['start_local'], 0, 10 ) <= $date && $event['end_local'] > $date . 'T00:00' ) : ?>
+											<a class="mwp-day-event" href="<?php echo esc_url( add_query_arg( Operations::EVENT_PARAM, $event['id'], remove_query_arg( array( Operations::ITEM_PARAM, 'materiels_wp_recorded' ) ) ) . '#materiels-wp-event' ); ?>"><?php echo esc_html( $event['name'] ); ?></a>
+										<?php endif; ?>
+									<?php endforeach; ?>
 								</td>
 							<?php endif; ?>
 						<?php endfor; ?>
@@ -90,6 +132,10 @@ if ( ! is_wp_error( $entries ) ) {
 				<?php foreach ( $entries as $entry ) : ?>
 					<li>
 						<div>
+							<?php if ( ! empty( $entry['event_name'] ) ) : ?>
+								<strong><?php echo esc_html( $entry['event_name'] ); ?></strong>
+								<span><?php echo esc_html( str_replace( 'T', ' ', ( new \DateTimeImmutable( $entry['event_start_at'], new \DateTimeZone( 'UTC' ) ) )->setTimezone( $today->getTimezone() )->format( 'Y-m-d\TH:i' ) ) . ' → ' . ( new \DateTimeImmutable( $entry['event_end_at'], new \DateTimeZone( 'UTC' ) ) )->setTimezone( $today->getTimezone() )->format( 'Y-m-d H:i' ) ); ?></span>
+							<?php endif; ?>
 							<a href="<?php echo esc_url( self::fiche_url( $entry['item_id'] ) ); ?>"><?php echo esc_html( $entry['item_name'] ); ?></a>
 							<span><?php echo esc_html( $entry['borrower_name'] ); ?></span>
 						</div>

@@ -74,7 +74,30 @@ def login(name):
     return session, {"X-WP-Nonce": nonce}
 
 
-def check_page(session, allowed):
+def check_page(session, allowed, can_manage_events=False):
+    for view, page_id in fixtures["pages"].items():
+        html, headers, _ = request(session, f"/?page_id={page_id}")
+        assert "no-store" in headers.get("Cache-Control", "")
+        if allowed:
+            assert ('class="mwp-cards"' in html) == (view == "catalogue")
+            assert ('class="mwp-calendar-days"' in html) == (view == "calendrier")
+            assert ('name="materiels_wp_search"' in html) == (view == "catalogue")
+            assert "workspace.css" in html and "workspace.js" in html
+            if view == "catalogue":
+                expected_times = [f"{hour:02d}:{minute:02d}" for hour in range(24) for minute in (0, 30)]
+                for field in ("start_time", "end_time"):
+                    options = re.search(rf'<select name="{field}"[^>]*>(.*?)</select>', html, re.DOTALL)
+                    if can_manage_events:
+                        assert options and re.findall(r'<option value="(\d{2}:\d{2})"', options[1]) == expected_times
+                    else:
+                        assert options is None
+                filtered, _, _ = request(session, f"/?page_id={page_id}&materiels_wp_search=CORDE")
+                assert 'class="mwp-card"' in filtered
+                filtered, _, _ = request(session, f"/?page_id={page_id}&materiels_wp_search=introuvable")
+                assert 'class="mwp-card"' not in filtered
+        else:
+            assert "Cet inventaire est réservé aux comptes autorisés." in html
+            assert 'class="materiels-wp"' not in html
     html, headers, _ = request(session, page)
     assert "no-store" in headers.get("Cache-Control", "")
     if allowed:
@@ -113,7 +136,7 @@ print("Visiteur anonyme · shortcode protégé, redirection et API 401")
 for name in ("board", "logistics", "materials", "both", "subscriber", "wp-admin"):
     session, headers = login(name)
     allowed = name != "subscriber"
-    check_page(session, allowed)
+    check_page(session, allowed, name in ("logistics", "materials", "both", "wp-admin"))
     html, _, _ = request(session, admin_page, 200 if allowed else 403)
     assert ("<code>[materiels_wp]</code>" in html) == (name == "wp-admin"), name
     assert ('/wp-admin/post-new.php?post_type=page">Créer une page</a>' in html) == (name == "wp-admin"), name
@@ -137,9 +160,10 @@ for name in ("board", "logistics", "materials", "both", "subscriber", "wp-admin"
         rest(session, "materiels", 401)
     print(f"{name} · shortcode, menu et routes REST conformes")
 
-wp_admin, _ = login("wp-admin")
+wp_admin, wp_admin_headers = login("wp-admin")
 html, _, _ = request(wp_admin, settings_page)
-assert "Réglages Matériel" in html and "Administrateur Matériel (accès automatique)" in html
+assert "<h1>Rôles Matériel</h1>" in html and "Administrateur Matériel (accès automatique)" in html
+assert "<th scope=\"col\">Rôles WordPress</th>" in html
 fields = FormInputs(html).inputs
 subscriber, subscriber_headers = login("subscriber")
 materials, materials_headers = login("materials")
@@ -154,19 +178,24 @@ request(wp_admin, admin_post, 403, form=form | {nonce: "invalide", role_field: "
 request(wp_admin, admin_post, 400, form=form | {role_field: "manage_options"})
 request(wp_admin, admin_post, 403, form=form | {"user_id": fixtures["wp_admin"], role_field: ""})
 
-request(wp_admin, admin_post, form=form | {role_field: "materiels_wp_user"})
+subscriber_role_cell = r"<small>\(mwp-subscriber\)</small></th>\s*<td>Subscriber</td>"
+assert re.search(subscriber_role_cell, html)
+html, _, _ = request(wp_admin, admin_post, form=form | {role_field: "materiels_wp_user"})
+assert re.search(subscriber_role_cell, html)
 check_page(subscriber, True)
 html, _, _ = request(subscriber, admin_page)
 assert "Ajouter une fiche" not in html
 rest(subscriber, "membres-ca", 403, subscriber_headers)
 
-request(wp_admin, admin_post, form=form | {role_field: "materiels_wp_admin"})
+html, _, _ = request(wp_admin, admin_post, form=form | {role_field: "materiels_wp_admin"})
+assert re.search(subscriber_role_cell, html)
 html, _, _ = request(subscriber, admin_page)
 assert "Ajouter une fiche" in html
 rest(subscriber, "membres-ca", 200, subscriber_headers)
 request(subscriber, settings_page, 403)
 
-request(wp_admin, admin_post, form=form | {role_field: ""})
+html, _, _ = request(wp_admin, admin_post, form=form | {role_field: ""})
+assert re.search(subscriber_role_cell, html)
 check_page(subscriber, False)
 rest(subscriber, "materiels", 403, subscriber_headers)
 legacy_id = fixtures["both"]
@@ -302,8 +331,11 @@ def stock(available, borrowed, hs):
 
 def action_fields(session, path, kind):
     html, _, _ = request(session, path)
+    target_item = urllib.parse.parse_qs(urllib.parse.urlparse(path).query).get("materiels_wp_item", [None])[0]
     for markup in re.findall(r"<form\b.*?</form>", html, flags=re.DOTALL):
         fields = FormInputs(markup).inputs
+        if kind == "loan" and target_item and fields.get("item_id") != target_item:
+            continue
         if fields.get("operation") == kind:
             return {key: value for key, value in fields.items() if not key.startswith("wp-")}
     raise AssertionError((path, kind))
@@ -312,198 +344,232 @@ def action_fields(session, path, kind):
 loans_resource = item_resource + "/emprunts"
 hs_resource = item_resource + "/hors-service"
 journal_resource = item_resource + "/journal"
-assert rest(board, journal_resource, 200, board_headers) == []
-rest(anonymous, journal_resource, 401)
-rest(subscriber, journal_resource, 403, subscriber_headers)
-operation(loans_resource, {"quantity": 1}, board, {}, 401)
-operation(loans_resource, {"quantity": 1, "borrower_id": members["Both"]}, board, board_headers, 403)
-operation(loans_resource, {"quantity": 1, "borrower_id": fixtures["subscriber"]}, materials, materials_headers, 403)
-operation(loans_resource, {"quantity": 1, "start_date": "2099-01-02", "due_date": "2099-01-01"}, board, board_headers, 400)
-operation(loans_resource, {"quantity": 1, "start_date": "2025-02-29"}, board, board_headers, 400)
-operation(loans_resource, {"quantity": "1.5"}, board, board_headers, 400)
-operation(loans_resource, {"quantity": 9}, board, board_headers, 409)
+rest(anonymous, "evenements", 401)
+rest(subscriber, "evenements", 403, subscriber_headers)
+assert rest(board, "evenements", 200, board_headers) == []
+operation("evenements", {"name": "Sans dates"}, materials, materials_headers, 400)
+operation("evenements", {"name": "Dates inversées", "start_at": "2099-12-06T18:00", "end_at": "2099-12-04T18:00"}, materials, materials_headers, 400)
+operation("evenements", {"name": "Date invalide", "start_at": "2099-02-29T18:00", "end_at": "2099-03-01T18:00"}, materials, materials_headers, 400)
+operation("evenements", {"name": "Heure inexistante", "start_at": "2027-03-28T02:30", "end_at": "2027-03-28T04:00"}, materials, materials_headers, 400)
+for invalid_time in ("18:15", "18:45", "18:01"):
+    operation("evenements", {"name": "Minutes invalides", "start_at": "2099-12-04T" + invalid_time, "end_at": "2099-12-06T18:00"}, materials, materials_headers, 400)
+    operation("evenements", {"name": "Minutes invalides", "start_at": "2099-12-04T18:00", "end_at": "2099-12-06T" + invalid_time}, materials, materials_headers, 400)
+operation("evenements", {"name": "Autrui", "borrower_id": members["Both"]}, board, board_headers, 403)
+operation("evenements", {"name": "Sans accès", "borrower_id": fixtures["subscriber"]}, materials, materials_headers, 403)
+operation(loans_resource, {"quantity": 1}, board, board_headers, 400)
+operation(loans_resource, {"quantity": 1, "event_id": 999999}, board, board_headers, 404)
 
-# Submit the shortcode borrow form and return form through their actual entry point.
-borrow = action_fields(board, detail, "loan") | {"quantity": 8}
-assert "Opération enregistrée." in submit(borrow, session=board)
-journal = rest(logistics, journal_resource, 200, logistics_headers)
-assert len(journal) == 1
-original = journal[0]
-today_paris = datetime.now(ZoneInfo("Europe/Paris")).date().isoformat()
-assert original["kind"] == "loan" and original["quantity"] == 8
-assert original["actor_id"] == original["borrower_id"] == members["Board"]
-assert original["actor_name"] == original["borrower_name"] == "Board"
-assert original["start_date"] == today_paris and original["due_date"] > today_paris
+paris_now = datetime.now(ZoneInfo("Europe/Paris"))
+paris_now = paris_now.replace(minute=(paris_now.minute // 30) * 30, second=0, microsecond=0)
+local = lambda value: value.strftime("%Y-%m-%dT%H:%M")
+now_start = local(paris_now)
+now_end = local(paris_now + timedelta(days=1))
+catalogue_page = f"/?page_id={fixtures['pages']['catalogue']}"
+html, _, _ = request(board, catalogue_page)
+assert "Créer un évènement" not in html and "Mes évènements à venir" not in html
+operation("evenements", {"name": "Réunion", "start_at": now_start, "end_at": now_end}, board, board_headers, 403)
+create = action_fields(materials, catalogue_page, "event_create")
+meeting_form = create | {"name": "Réunion & mardi soir", "start_day": now_start[:10], "start_time": now_start[11:], "end_day": now_end[:10], "end_time": now_end[11:], "borrower_id": members["Board"]}
+forbidden = submit(meeting_form, 403, session=board)
+assert "La gestion des évènements est réservée" in forbidden
+html = submit(meeting_form, session=materials)
+assert "Réunion &amp; mardi soir" in html and "Aucun matériel associé" in html
+meeting = rest(board, "evenements", 200, board_headers)[0]
+assert meeting["borrower_id"] == members["Board"]
+assert meeting["start_local"] == now_start and meeting["end_local"] == now_end
+meeting_id = meeting["id"]
+assert meeting["start_at"] == (paris_now).astimezone(ZoneInfo("UTC")).strftime("%Y-%m-%d %H:%M:00")
+
+
+def event(name, start, end, borrower_id=members["Board"], session=materials, headers=materials_headers):
+    return operation("evenements", {"name": name, "start_at": start, "end_at": end, "borrower_id": borrower_id}, session, headers)["event_id"]
+
+
+def availability(event_id, item_id=item["id"]):
+    rows = rest(board, f"evenements/{event_id}/materiels", 200, board_headers)
+    return next(row["available_for_event"] for row in rows if row["id"] == item_id)
+
+
+def assign(event_id, quantity, status=201, session=board, headers=board_headers, resource=loans_resource):
+    return operation(resource, {"event_id": event_id, "quantity": quantity}, session, headers, status)
+
+
+assert availability(meeting_id) == 8
+assign(meeting_id, 9, 409)
+operation(loans_resource, {"event_id": meeting_id, "quantity": "1.5"}, board, board_headers, 400)
+# Actual HTML association form: dates and borrower come from the event.
+borrow = action_fields(board, detail + f"&materiels_wp_event={meeting_id}", "loan")
+assert "start_date" not in borrow and "due_date" not in borrow
+submit(borrow | {"event_id": meeting_id, "quantity": 8}, session=board)
+reservation = rest(board, journal_resource, 200, board_headers)[0]
+assert reservation["kind"] == "reserve" and reservation["event_id"] == meeting_id
+assert reservation["borrower_id"] == members["Board"]
+assert availability(meeting_id) == 0
+stock(8, 0, 0)
+# Other borrowers cannot take over an event; administrators can manage it.
+other_event = event("Autre emprunteur", now_start, now_end, members["Both"])
+assign(other_event, 1, 403)
+handover = f"{item_resource}/reservations/{reservation['id']}/remise"
+loan_id = operation(handover, {"quantity": 1}, board, board_headers)["operation_id"]
 stock(0, 8, 0)
-loan_id = original["id"]
 returns_resource = f"{loans_resource}/{loan_id}/retours"
 operation(returns_resource, {"quantity": 9}, board, board_headers, 409)
-assert "8 à rendre" in request(board, detail)[0]
-partial = action_fields(board, detail, "return") | {"quantity": 3}
-assert "5 à rendre" in submit(partial, session=board)
+operation(returns_resource, {"quantity": 0}, board, board_headers, 400)
+# A second physical handover is rejected.
+operation(handover, {"quantity": 1}, board, board_headers, 409)
+ret = action_fields(board, detail, "return")
+submit(ret | {"quantity": 3}, session=board)
 stock(3, 5, 0)
-
-operation(hs_resource, {"quantity": 1, "reason": "À réparer"}, board, board_headers, 403)
-operation(hs_resource, {"quantity": 1, "reason": "  "}, materials, materials_headers, 400)
-operation(hs_resource, {"quantity": 4, "reason": "À réparer"}, materials, materials_headers, 409)
-assert operation(hs_resource, {"quantity": 0}, materials, materials_headers, 200)["operation_id"] is None
-operation(hs_resource, {"quantity": 1, "reason": "Pied cassé"}, materials, materials_headers)
-stock(2, 5, 1)
-submit(edit_item | {"quantity": "5", "zone_id": reserve["id"]}, 409)
-
-# The delegated loan reuses units just released by the partial return.
-delegated_id = operation(loans_resource, {"quantity": 2, "borrower_id": members["Both"]}, materials, materials_headers)["operation_id"]
-stock(0, 7, 1)
-delegated_returns = f"{loans_resource}/{delegated_id}/retours"
-operation(delegated_returns, {"quantity": 1}, board, board_headers, 403)
 operation(returns_resource, {"quantity": 5}, materials, materials_headers)
-stock(5, 2, 1)
-operation(returns_resource, {"quantity": 1}, board, board_headers, 409)
-operation(delegated_returns, {"quantity": 2}, both, both_headers)
-stock(7, 0, 1)
-operation(hs_resource, {"quantity": 0, "reason": "Pied remplacé"}, materials, materials_headers)
 stock(8, 0, 0)
+operation(returns_resource, {"quantity": 1}, board, board_headers, 409)
+assert availability(meeting_id) == 8
+operation(hs_resource, {"quantity": 1, "reason": "Pied cassé"}, materials, materials_headers)
+stock(7, 0, 1)
 
-journal = rest(logistics, journal_resource, 200, logistics_headers)
-assert len(journal) == 7
-assert [(entry["quantity"], entry["actor_name"], entry["borrower_name"]) for entry in reversed(journal)
-        if entry["loan_id"] == loan_id] == [(3, "Board", "Board"), (5, "Materials", "Board")]
-assert [(entry["quantity"], entry["previous_quantity"], entry["reason"]) for entry in reversed(journal)
-        if entry["kind"] == "hs"] == [(1, 0, "Pied cassé"), (-1, 1, "Pied remplacé")]
-delegated = next(entry for entry in journal if entry["id"] == delegated_id)
-assert delegated["actor_name"] == "Materials" and delegated["borrower_id"] == members["Both"]
-for entry in journal:
-    assert entry["actor_id"] > 0 and entry["actor_name"]
-    datetime.strptime(entry["recorded_at"], "%Y-%m-%d %H:%M:%S")
-admin_detail = admin_page + f"&materiels_wp_item={item['id']}"
-html, _, _ = request(materials, admin_detail)
-assert all(value in html for value in ("Rapporté", "Pied remplacé", 'name="borrower_id"'))
-assert 'value="return"' not in html
-html, _, _ = request(board, admin_detail)
-assert "Pied cassé" in html and 'value="loan"' in html and 'value="hs"' not in html
-print("Prêts et retours · droits, libération immédiate du stock, hors service et journal vérifiés")
+# Future commitments use the peak simultaneous quantity, not the sum over the period.
+day = (paris_now + timedelta(days=60)).date().isoformat()
+a = event("Matin", day + "T08:00", day + "T10:00")
+b = event("Suite", day + "T10:00", day + "T12:00", members["Materials"])
+span = event("NoëlFest & test", day + "T09:00", day + "T11:00")
+ra = assign(a, 3)["operation_id"]
+assign(b, 3, session=materials, headers=materials_headers)
+assert availability(span) == 4
+assert availability(a) == 4 and availability(b) == 4
+rs = assign(span, 4)["operation_id"]
+assert availability(span) == 0
+assign(a, 1, 409)
+operation(hs_resource, {"quantity": 2, "reason": "Réparation"}, materials, materials_headers, 409)
+submit(edit_item | {"quantity": 7, "zone_id": reserve["id"]}, 409)
+operation(f"{item_resource}/reservations/{ra}/remise", {"quantity": 1}, board, board_headers, 409)
+# Cancellation releases only the relevant commitment.
+operation(f"{item_resource}/reservations/{rs}/annulation", {"quantity": 1}, board, board_headers)
+assert availability(span) == 4
+operation(f"{item_resource}/reservations/{ra}/annulation", {"quantity": 1}, board, board_headers)
+assert availability(a) == 7  # The following event starts exactly at this event's end.
+assign(a, 7)
+assert availability(b) == 4
+# A distinct material can also be associated with the same event.
+rope = next(row for row in rest(board, "materiels", 200, board_headers) if row["name"] == "Corde <test>")
+assign(a, 2, resource=f"materiels/{rope['id']}/emprunts")
+html, _, _ = request(board, catalogue_page + f"&materiels_wp_event={a}")
+assert "Trépied modifié" in html and "Corde &lt;test&gt;" in html and "Matériel associé" in html
+filtered, _, _ = request(board, catalogue_page + f"&materiels_wp_event={a}&materiels_wp_search=TREPIED")
+assert 'class="mwp-card"' in filtered
+assert f'name="materiels_wp_event" value="{a}"' in filtered
 
-yesterday = (date.fromisoformat(today_paris) - timedelta(days=1)).isoformat()
-future = (date.fromisoformat(today_paris) + timedelta(days=2)).isoformat()
+# The dedicated calendar shows all events with times directly in the monthly grid.
+empty = event("Évènement sans matériel", day + "T18:00", day + "T20:00", fixtures["wp_admin"], wp_admin, wp_admin_headers)
+calendar_page = f"/?page_id={fixtures['pages']['calendrier']}&materiels_wp_month={day[:7]}"
+html, _, _ = request(board, calendar_page)
+assert "Évènement sans matériel" in html and "NoëlFest &amp; test" in html
+grid = re.search(r'<ol class="mwp-calendar-days".*?</ol>', html, re.DOTALL).group()
+assert "Évènement sans matériel" in grid and "18:00 – 20:00" in grid
+assert 'class="materiels-wp mwp-calendar-workspace alignfull"' in html
+unfiltered, _, _ = request(
+    board,
+    calendar_page + f"&materiels_wp_event={a}&materiels_wp_search=introuvable&materiels_wp_filter_borrower=999999",
+)
+assert re.search(r'<ol class="mwp-calendar-days".*?</ol>', unfiltered, re.DOTALL).group() == grid
+assert all(marker not in unfiltered for marker in ('class="mwp-fields"', 'class="mwp-agenda"', 'id="materiels-wp-event"'))
+entries = rest(board, f"calendrier&start_date={day}&end_date={day}", 200, board_headers)
+assert any(entry["event_id"] == a and entry["event_name"] == "Matin" for entry in entries)
+assert not any(entry["id"] in (ra, rs) for entry in entries)
+# End at midnight does not occupy the following day.
+following = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
+midnight = event("Fin à minuit", day + "T22:00", following + "T00:00")
+assign(midnight, 1)
+entries = rest(board, f"calendrier&start_date={following}&end_date={following}", 200, board_headers)
+assert not any(entry["event_id"] == midnight for entry in entries)
+# Multi-day event, permissions, and source-of-truth protection.
+festival_end = (date.fromisoformat(day) + timedelta(days=3)).isoformat()
+festival = event("Festival", following + "T08:00", festival_end + "T23:00", members["Both"])
+operation(loans_resource, {"event_id": festival, "quantity": 1, "borrower_id": members["Board"], "start_date": "2099-01-01"}, materials, materials_headers)
+latest = rest(board, journal_resource, 200, board_headers)[0]
+assert latest["borrower_id"] == members["Both"] and latest["start_date"] == following
+festival_middle = (date.fromisoformat(following) + timedelta(days=1)).isoformat()
+for festival_day, hours in ((following, "Début 08:00"), (festival_middle, ""), (festival_end, "Fin 23:00")):
+    html, _, _ = request(board, f"/?page_id={fixtures['pages']['calendrier']}&materiels_wp_month={festival_day[:7]}")
+    cell = re.search(rf'<time datetime="{festival_day}".*?</li>', html, re.DOTALL).group()
+    event_card = re.search(r'<strong>Festival</strong>(.*?)</div>', cell, re.DOTALL).group(1).strip()
+    assert event_card == (f"<span>{hours}</span>" if hours else "")
+past = event("Terminé", local(paris_now - timedelta(days=2)), local(paris_now - timedelta(days=1)), members["Materials"])
+assign(past, 1, 409, session=materials, headers=materials_headers)
+ongoing = event("En cours", now_start, now_end, members["Materials"])
+
+class EventEditors(HTMLParser):
+    def __init__(self, html):
+        super().__init__()
+        self.events = {}
+        self.feed(html)
+
+    def handle_starttag(self, tag, attributes):
+        data = dict(attributes).get("data-mwp-edit-event")
+        if tag == "button" and data:
+            row = json.loads(data)
+            self.events[row["id"]] = row
 
 
-def calendar(start, end, session=logistics, headers=logistics_headers, status=200):
-    return rest(session, f"calendrier&start_date={start}&end_date={end}", status, headers)
-
-
-def item_calendar(start, end, item_id):
-    return {entry["id"]: entry for entry in calendar(start, end) if entry["item_id"] == item_id}
-
-
-calendar(future, today_paris, status=400)
-calendar("2025-02-29", today_paris, status=400)
-calendar(future, future, anonymous, {}, 401)
-calendar(future, future, subscriber, subscriber_headers, 403)
-
-# Open reservations can overlap even when all units are currently on loan.
-busy_id = operation(loans_resource, {"quantity": 7}, board, board_headers)["operation_id"]
-operation(hs_resource, {"quantity": 1, "reason": "À réparer"}, materials, materials_headers)
-form = {"quantity": 7, "start_date": future, "due_date": future}
-operation(loans_resource, form | {"quantity": 8}, board, board_headers, 409)
-previous_ids = {entry["id"] for entry in rest(board, journal_resource, 200, board_headers)}
-borrow = action_fields(board, detail, "loan") | form
-assert "Opération enregistrée." in submit(borrow, session=board)
-reservation = next(entry for entry in rest(board, journal_resource, 200, board_headers)
-                   if entry["id"] not in previous_ids)
-first = reservation["id"]
-assert reservation["kind"] == "reserve" and reservation["status"] == "scheduled"
-second = operation(loans_resource, form | {"borrower_id": members["Both"]}, materials, materials_headers)["operation_id"]
-stock(0, 7, 1)
-assert next(entry for entry in rest(board, "materiels", 200, board_headers) if entry["id"] == item["id"])["reserved"] == 14
-future_entries = item_calendar(future, future, item["id"])
-assert set(future_entries) == {first, second}, future_entries
-assert all(entry["status"] == "scheduled" for entry in future_entries.values())
-assert item_calendar(today_paris, today_paris, item["id"])[busy_id]["status"] == "in_progress"
-
-filtered_page = page + "&" + urllib.parse.urlencode({
-    "materiels_wp_month": future[:7],
-    "materiels_wp_filter_item": item["id"],
-    "materiels_wp_filter_zone": updated["zone"]["id"],
-    "materiels_wp_filter_status": "reserved",
-    "materiels_wp_filter_borrower": members["Both"],
-})
-html, _, _ = request(logistics, filtered_page)
-assert html.count('class="mwp-card"') == 1
-agenda = html.split('<ul class="mwp-agenda">', 1)[1].split("</ul>", 1)[0]
-assert "Both" in agenda and "Board" not in agenda and "Programmé" in agenda
-unmatched_page = filtered_page.replace("filter_status=reserved", "filter_status=borrowed")
-html, _, _ = request(logistics, unmatched_page)
-assert 'class="mwp-card"' not in html and "Aucun matériel ne correspond aux filtres." in html
-detail_html, _, _ = request(board, filtered_page + f"&materiels_wp_item={item['id']}")
-assert re.search(r'data-mwp-route="[^"]+/emprunts"', detail_html)
-assert re.search(r'data-mwp-route="[^"]+/retours"', detail_html)
-assert re.search(r'data-mwp-route="[^"]+/annulation"', detail_html)
-
-reservations_resource = item_resource + "/reservations"
-operation(f"{reservations_resource}/{first}/remise", {"submit": 1}, board, board_headers, 409)
-operation(f"{reservations_resource}/{second}/annulation", {"submit": 1}, board, board_headers, 403)
-calendar_page = detail + f"&materiels_wp_calendar_start={future}&materiels_wp_calendar_end={future}"
-html = request(board, calendar_page)[0]
-assert 'id="materiels-wp-calendar" open' in html and "Programmé" in html
-assert 'value="handover"' not in html
-assert "Opération enregistrée." in submit(action_fields(board, calendar_page, "cancel"), session=board)
-assert set(item_calendar(future, future, item["id"])) == {second}
-operation(f"{reservations_resource}/{first}/annulation", {"submit": 1}, board, board_headers, 409)
-operation(f"{reservations_resource}/{second}/annulation", {"submit": 1}, materials, materials_headers)
-assert not item_calendar(future, future, item["id"])
-html = request(board, calendar_page)[0]
-assert "Aucune opération sur cette période." in html and "Programmé" not in html
-assert "Annulation de la réservation" in html and 'value="cancel"' not in html
-journal = rest(logistics, journal_resource, 200, logistics_headers)
-assert {entry["id"] for entry in journal if entry.get("status") == "cancelled"} == {first, second}
-assert {(entry["reservation_id"], entry["actor_name"]) for entry in journal if entry["kind"] == "cancel"} == {
-    (first, "Board"), (second, "Materials")
+html, _, _ = request(wp_admin, settings_page)
+assert set(EventEditors(html).events) == {empty}
+html, _, _ = request(materials, catalogue_page)
+editors = EventEditors(html).events
+assert set(editors) == {b}, (editors.keys(), past, ongoing, a, empty)
+html_both, _, _ = request(both, catalogue_page)
+assert set(EventEditors(html_both).events) == {festival}
+assert "Modifier l’évènement" in html and "event-editor.js" in html
+assert editors[b]["start_local"] == day + "T10:00"
+event_form = {
+    "action": "materiels_wp_save_event",
+    "event_id": b,
+    "_wpnonce": editors[b]["nonce"],
+    "_wp_http_referer": catalogue_page,
+    "borrower_id": members["Both"],
+    "name": 'Suite & "reportée"',
+    "start_day": day,
+    "end_day": day,
+    "start_time": "09:30",
+    "end_time": "12:00",
 }
-assert next(entry for entry in rest(board, "materiels", 200, board_headers) if entry["id"] == item["id"])["reserved"] == 0
-print("Réservations · chevauchement accepté, droits vérifiés et annulations conservées au journal seulement")
+request(board, admin_post, 403, form=event_form)
+request(materials, admin_post, 403, form=event_form | {"event_id": a})
+request(materials, admin_post, 400, form=event_form | {"start_day": (paris_now - timedelta(days=1)).date().isoformat()})
+request(materials, admin_post, 409, form=event_form)
+unchanged = next(row for row in rest(board, "evenements", 200, board_headers) if row["id"] == b)
+assert unchanged["name"] == "Suite" and unchanged["start_local"] == day + "T10:00"
+html, _, destination = request(
+    materials, admin_post, form=event_form | {"start_day": following, "end_day": following}
+)
+assert "event_updated=1" in destination and "Évènement enregistré." in html
+assert b not in EventEditors(html).events
+html, _, _ = request(both, catalogue_page)
+edited = EventEditors(html).events[b]
+assert edited["name"] == event_form["name"] and edited["start_local"] == following + "T09:30"
+request(materials, admin_post, 403, form=event_form)
+reservation = next(row for row in rest(board, journal_resource, 200, board_headers) if row["event_id"] == b)
+assert reservation["borrower_id"] == members["Both"] and reservation["start_date"] == following
+print("Droits évènements · création par les administrateurs, édition des évènements à venir et rollback en cas de conflit")
 
-pickup_item = next(entry for entry in rest(board, "materiels", 200, board_headers) if entry["name"] == "Corde <test>")
-pickup_item_resource = f"materiels/{pickup_item['id']}"
-pickup_journal = pickup_item_resource + "/journal"
-pickup_detail = page + f"&materiels_wp_item={pickup_item['id']}"
-eligible = rest(both, pickup_journal, 200, both_headers)[0]["id"]
-handover = f"{pickup_item_resource}/reservations/{eligible}/remise"
-overdue = operation(pickup_item_resource + "/emprunts",
-                    {"quantity": 1, "start_date": yesterday, "due_date": yesterday}, both, both_headers)["operation_id"]
-assert item_calendar(yesterday, yesterday, pickup_item["id"])[eligible]["status"] == "scheduled"
-today_entries = item_calendar(today_paris, today_paris, pickup_item["id"])
-assert eligible not in today_entries and today_entries[overdue]["status"] == "overdue"
-operation(handover, {"submit": 1}, board, board_headers, 403)
-operation(handover, {"submit": 1}, materials, materials_headers, 409)
-operation(f"{pickup_item_resource}/emprunts/{overdue}/retours", {"quantity": 1}, both, both_headers)
-assert "Opération enregistrée." in submit(action_fields(both, pickup_detail, "handover"), session=both)
-operation(handover, {"submit": 1}, materials, materials_headers, 409)
-journal = rest(both, pickup_journal, 200, both_headers)
-pickup_loan = next(entry for entry in journal if entry["reservation_id"] == eligible and entry["kind"] == "loan")
-assert any(entry["id"] == eligible and entry["status"] == "handed_over" for entry in journal)
-assert pickup_loan["quantity"] == 12 and pickup_loan["start_date"] == yesterday
-assert next(entry for entry in rest(board, "materiels", 200, board_headers) if entry["id"] == pickup_item["id"])["available"] == 0
-pickup_returns = f"{pickup_item_resource}/emprunts/{pickup_loan['id']}/retours"
-partial_id = operation(pickup_returns, {"quantity": 5}, both, both_headers)["operation_id"]
-today_entries = item_calendar(today_paris, today_paris, pickup_item["id"])
-assert today_entries[pickup_loan["id"]]["remaining"] == 7
-assert today_entries[partial_id]["status"] == "returned"
-last_return = operation(pickup_returns, {"quantity": 7}, materials, materials_headers)["operation_id"]
-today_entries = item_calendar(today_paris, today_paris, pickup_item["id"])
-assert today_entries[pickup_loan["id"]]["status"] == "completed"
-assert today_entries[last_return]["start_date"] == today_entries[last_return]["end_date"] == today_paris
-assert last_return not in item_calendar(yesterday, yesterday, pickup_item["id"])
-print("Remise et calendrier · stock réel, réservation échue, dépassement et retours partiels vérifiés")
+# Existing reservations survive the migration and may still be handed over.
+legacy = next(row for row in rest(board, f"materiels/{rope['id']}/journal", 200, board_headers)
+              if row["kind"] == "reserve" and row["event_id"] is None)
+legacy_loan = operation(f"materiels/{rope['id']}/reservations/{legacy['id']}/remise", {"quantity": 1}, both, both_headers)["operation_id"]
+assert availability(a, rope["id"]) == 0  # Overdue physical loans block future events.
+operation(f"materiels/{rope['id']}/emprunts/{legacy_loan}/retours", {"quantity": 12}, both, both_headers)
+assert availability(a, rope["id"]) == 10
+print("Évènements · formulaires, horaires de Paris, multi-jours, disponibilité, annulations, remises, retours et calendrier conformes")
 
-race_item = next(entry for entry in rest(board, "materiels", 200, board_headers)
-                 if entry["name"] == "Z Test dernière unité")
+# Concurrent future reservations must compete for the last unit.
+race_item = next(row for row in rest(board, "materiels", 200, board_headers) if row["name"] == "Z Test dernière unité")
 race_resource = f"materiels/{race_item['id']}"
-race_url = url + api + race_resource + "/emprunts"
+race_events = [event("Concurrent 1", day + "T14:00", day + "T16:00"),
+               event("Concurrent 2", day + "T14:00", day + "T16:00", members["Both"])]
 barrier = threading.Barrier(2)
 
 
-def race_borrow(session, headers):
-    req = urllib.request.Request(race_url, data=b"quantity=1", headers=headers)
+def race_borrow(session, headers, event_id):
+    data = urllib.parse.urlencode({"quantity": 1, "event_id": event_id}).encode()
+    req = urllib.request.Request(url + api + race_resource + "/emprunts", data=data, headers=headers)
     barrier.wait(timeout=10)
     try:
         with session.open(req, timeout=15) as result:
@@ -513,14 +579,13 @@ def race_borrow(session, headers):
 
 
 with ThreadPoolExecutor(max_workers=2) as executor:
-    first = executor.submit(race_borrow, board, board_headers)
-    second = executor.submit(race_borrow, both, both_headers)
+    first = executor.submit(race_borrow, board, board_headers, race_events[0])
+    second = executor.submit(race_borrow, both, both_headers, race_events[1])
     assert sorted((first.result(), second.result())) == [201, 409]
 race_journal = rest(board, race_resource + "/journal", 200, board_headers)
-assert len(race_journal) == 1 and race_journal[0]["quantity"] == 1
-entry = next(entry for entry in rest(board, "materiels", 200, board_headers) if entry["id"] == race_item["id"])
-assert entry["available"] == 0 and entry["borrowed"] == 1
-print("Concurrence · une seule des deux demandes a obtenu la dernière unité")
+assert len(race_journal) == 1 and race_journal[0]["kind"] == "reserve"
+assert availability(race_events[0], race_item["id"]) == 0
+print("Concurrence · une seule réservation a obtenu la dernière unité")
 
 # Keep a photo for the update and deactivation checks.
 submit(edit_item | {"zone_id": reserve["id"], "photo_x": "100", "photo_zoom": "200"}, upload=image)

@@ -8,38 +8,38 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-10T13:36:39+00:00\n"
-"Project-Id-Version: Matériel 0.2.1\n"
+"POT-Creation-Date: 2026-12-15T16:01:14+00:00\n"
+"Project-Id-Version: Matériel 0.3.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/materiels-wp\n"
 "X-Domain: materiels-wp\n"
 "X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
-#: materiels-wp.php:3
+#: materiels-wp.php:5
 #: src/Admin/MaterialsPage.php:26
 #: src/Admin/MaterialsPage.php:27
 #: src/Admin/MaterialsPage.php:55
 #: templates/calendar.php:40
-#: templates/workspace.php:8
+#: templates/workspace.php:10
 msgid "Matériel"
 msgstr ""
 
 #. Description of the plugin
-#: materiels-wp.php:4
+#: materiels-wp.php:7
 msgid "Gérez et consultez le stock de matériel et ses zonages dans WordPress."
 msgstr ""
 
-#: materiels-wp.php:47
+#: materiels-wp.php:48
 msgid "Impossible d’installer le schéma de l’extension Matériel."
 msgstr ""
 
 #: src/Admin/MaterialsPage.php:44
-#: src/Frontend/Shortcode.php:64
+#: src/Frontend/Shortcode.php:75
 msgid "Cet inventaire est réservé aux comptes autorisés."
 msgstr ""
 
 #: src/Admin/MaterialsPage.php:57
-#: templates/workspace.php:18
+#: templates/workspace.php:22
 msgid "Gestion du matériel"
 msgstr ""
 
@@ -66,26 +66,28 @@ msgstr ""
 msgid "Créer une page"
 msgstr ""
 
-#: src/Admin/MaterialsPage.php:86
+#. translators: 1: catalogue shortcode, 2: calendar shortcode.
+#: src/Admin/MaterialsPage.php:84
+#, php-format
+msgid "Pour deux pages distinctes, utilisez %1$s pour la recherche et la réservation et %2$s pour le calendrier."
+msgstr ""
+
+#: src/Admin/MaterialsPage.php:90
 #: templates/admin-item.php:14
 msgid "Ajouter une fiche"
 msgstr ""
 
-#: src/Admin/MaterialsPage.php:98
+#: src/Admin/MaterialsPage.php:102
 msgid "La gestion du stock est réservée aux administrateurs Matériel."
 msgstr ""
 
-#: src/Admin/MaterialsPage.php:104
+#: src/Admin/MaterialsPage.php:108
 msgid "Action de gestion invalide."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:24
+#: src/Admin/SettingsPage.php:26 src/Admin/SettingsPage.php:27
 #: templates/admin-settings.php:8
-msgid "Réglages Matériel"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:25
-msgid "Réglages"
+msgid "Rôles Matériel"
 msgstr ""
 
 #: src/Admin/SettingsPage.php:64
@@ -116,52 +118,52 @@ msgstr ""
 msgid "Administrateur Matériel"
 msgstr ""
 
-#: src/Frontend/Operations.php:68
-#: src/Service/Inventory.php:320
+#: src/Frontend/Operations.php:71
+#: src/Service/Inventory.php:437
 msgid "Vous ne pouvez pas enregistrer cette opération."
 msgstr ""
 
-#: src/Frontend/Operations.php:78
+#: src/Frontend/Operations.php:96
 msgid "Opération invalide."
 msgstr ""
 
-#: src/Frontend/Shortcode.php:100
+#: src/Frontend/Shortcode.php:126
 #: templates/inventory.php:30
 msgid "Disponible"
 msgstr ""
 
-#: src/Frontend/Shortcode.php:101
+#: src/Frontend/Shortcode.php:127
 #: templates/inventory.php:31
 msgid "Emprunté"
 msgstr ""
 
-#: src/Frontend/Shortcode.php:102
+#: src/Frontend/Shortcode.php:128
 #: templates/inventory.php:32
 msgid "Réservé"
 msgstr ""
 
-#: src/Frontend/Shortcode.php:103
+#: src/Frontend/Shortcode.php:129
 #: templates/inventory.php:33
 msgid "Hors service"
 msgstr ""
 
-#: src/Frontend/Shortcode.php:109
+#: src/Frontend/Shortcode.php:135
 msgid "Emprunteur sélectionné"
 msgstr ""
 
-#: src/Repository/InventoryRepository.php:285
+#: src/Repository/InventoryRepository.php:323
 msgid "Choisissez un zonage existant."
 msgstr ""
 
-#: src/Repository/InventoryRepository.php:317
+#: src/Repository/InventoryRepository.php:355
 msgid "Ce zonage est encore utilisé par une fiche de matériel."
 msgstr ""
 
-#: src/Repository/InventoryRepository.php:344
+#: src/Repository/InventoryRepository.php:382
 msgid "Cette entrée est introuvable."
 msgstr ""
 
-#: src/Repository/InventoryRepository.php:348
+#: src/Repository/InventoryRepository.php:386
 msgid "Impossible d’enregistrer la modification."
 msgstr ""
 
@@ -177,63 +179,75 @@ msgstr ""
 msgid "La quantité totale doit couvrir les unités empruntées et hors service."
 msgstr ""
 
-#: src/Service/Inventory.php:92
+#: src/Service/Inventory.php:96
 msgid "Indiquez une période de calendrier dont la fin est égale ou postérieure au début."
 msgstr ""
 
-#: src/Service/Inventory.php:152
-msgid "Indiquez une quantité positive et une date de retour au moins égale au début."
+#: src/Service/Inventory.php:176
+msgid "Indiquez un nom et des dates avec horaires valides (minutes 00 ou 30), avec une fin après le début (heure de Paris)."
 msgstr ""
 
-#: src/Service/Inventory.php:162
-msgid "La quantité demandée dépasse le stock en service."
+#: src/Service/Inventory.php:237
+msgid "Le stock doit couvrir le matériel déjà affecté aux évènements."
 msgstr ""
 
-#: src/Service/Inventory.php:163
-msgid "La quantité demandée dépasse le stock disponible."
+#: src/Service/Inventory.php:247
+msgid "Choisissez un évènement et une quantité entière positive."
 msgstr ""
 
-#: src/Service/Inventory.php:190
-msgid "Cette réservation n’est plus ouverte."
-msgstr ""
-
-#: src/Service/Inventory.php:193
-msgid "La remise peut être enregistrée à partir de la date de début."
-msgstr ""
-
-#: src/Service/Inventory.php:196
-msgid "Le stock disponible est insuffisant pour remettre toute la quantité réservée."
-msgstr ""
-
-#: src/Service/Inventory.php:225
-msgid "Cet emprunt est déjà entièrement rapporté."
-msgstr ""
-
-#: src/Service/Inventory.php:228
-msgid "Indiquez une quantité entière strictement positive."
-msgstr ""
-
-#: src/Service/Inventory.php:231
-msgid "La quantité rapportée dépasse le solde de cet emprunt."
-msgstr ""
-
-#: src/Service/Inventory.php:251
-msgid "Indiquez une quantité hors service entière et positive ou nulle."
-msgstr ""
-
-#: src/Service/Inventory.php:262
-msgid "Seules les unités non empruntées peuvent être mises hors service."
+#: src/Service/Inventory.php:257
+msgid "Cet évènement est terminé."
 msgstr ""
 
 #: src/Service/Inventory.php:265
+msgid "La quantité demandée est indisponible sur le créneau de cet évènement."
+msgstr ""
+
+#: src/Service/Inventory.php:291
+msgid "Cette réservation n’est plus ouverte."
+msgstr ""
+
+#: src/Service/Inventory.php:300
+msgid "La remise doit avoir lieu pendant le créneau de l’évènement."
+msgstr ""
+
+#: src/Service/Inventory.php:304
+msgid "La remise peut être enregistrée à partir de la date de début."
+msgstr ""
+
+#: src/Service/Inventory.php:307
+msgid "Le stock disponible est insuffisant pour remettre toute la quantité réservée."
+msgstr ""
+
+#: src/Service/Inventory.php:337
+msgid "Cet emprunt est déjà entièrement rapporté."
+msgstr ""
+
+#: src/Service/Inventory.php:340
+msgid "Indiquez une quantité entière strictement positive."
+msgstr ""
+
+#: src/Service/Inventory.php:343
+msgid "La quantité rapportée dépasse le solde de cet emprunt."
+msgstr ""
+
+#: src/Service/Inventory.php:364
+msgid "Indiquez une quantité hors service entière et positive ou nulle."
+msgstr ""
+
+#: src/Service/Inventory.php:375
+msgid "Seules les unités non empruntées peuvent être mises hors service."
+msgstr ""
+
+#: src/Service/Inventory.php:382
 msgid "Indiquez un motif de 1 à 500 caractères."
 msgstr ""
 
-#: src/Service/Inventory.php:280
+#: src/Service/Inventory.php:397
 msgid "Cette photo est introuvable."
 msgstr ""
 
-#: src/Service/Inventory.php:334
+#: src/Service/Inventory.php:451
 msgid "L’inventaire est temporairement indisponible."
 msgstr ""
 
@@ -287,7 +301,7 @@ msgstr ""
 
 #: templates/admin-item.php:27
 #: templates/inventory.php:28
-#: templates/workspace.php:9
+#: templates/workspace.php:11
 msgid "Zonage"
 msgstr ""
 
@@ -336,6 +350,10 @@ msgid "Enregistrer la fiche"
 msgstr ""
 
 #: templates/admin-settings.php:9
+msgid "Choisissez le rôle Matériel de chaque compte. Le rôle WordPress de ce compte est conservé."
+msgstr ""
+
+#: templates/admin-settings.php:10
 msgid "Les administrateurs WordPress ont automatiquement accès à toutes les fonctions de Matériel."
 msgstr ""
 
@@ -348,6 +366,10 @@ msgid "Compte WordPress"
 msgstr ""
 
 #: templates/admin-settings.php:20
+msgid "Rôles WordPress"
+msgstr ""
+
+#: templates/admin-settings.php:21
 msgid "Rôle Matériel"
 msgstr ""
 
@@ -415,7 +437,7 @@ msgstr ""
 
 #: templates/calendar.php:7
 #: templates/month.php:15
-#: templates/operations.php:126
+#: templates/operations.php:117
 msgid "En cours"
 msgstr ""
 
@@ -451,23 +473,21 @@ msgid "Afficher la période"
 msgstr ""
 
 #: templates/calendar.php:35
-#: templates/month.php:86
+#: templates/month.php:111
 msgid "Aucune opération sur cette période."
 msgstr ""
 
 #: templates/calendar.php:41
-#: templates/operations.php:25
-#: templates/workspace.php:11
+#: templates/events.php:54
+#: templates/workspace.php:13
 msgid "Emprunteur"
 msgstr ""
 
 #: templates/calendar.php:42
-#: templates/operations.php:37
 msgid "Début"
 msgstr ""
 
 #: templates/calendar.php:43
-#: templates/operations.php:40
 msgid "Retour prévu"
 msgstr ""
 
@@ -477,7 +497,8 @@ msgstr ""
 
 #: templates/calendar.php:45
 #: templates/operations.php:34
-#: templates/operations.php:115
+#: templates/operations.php:106
+#: templates/workspace.php:78
 msgid "Quantité"
 msgstr ""
 
@@ -489,8 +510,128 @@ msgstr ""
 msgid "État"
 msgstr ""
 
+#: templates/events.php:9
+msgid "Évènements"
+msgstr ""
+
+#: templates/events.php:10
+#: templates/events.php:98
+msgid "Les dates et horaires sont exprimés à l’heure de Paris."
+msgstr ""
+
+#: templates/events.php:21
+#: templates/operations.php:24
+msgid "Évènement"
+msgstr ""
+
+#: templates/events.php:23
+#: templates/operations.php:26
+msgid "Choisir un évènement"
+msgstr ""
+
+#: templates/events.php:29
+msgid "Afficher l’évènement"
+msgstr ""
+
+#: templates/events.php:33
+#: templates/events.php:35
+#: templates/events.php:91
+msgid "Créer un évènement"
+msgstr ""
+
+#: templates/events.php:37
+msgid "Nom de l’évènement"
+msgstr ""
+
+#: templates/events.php:37
+msgid "Réunion mardi soir, NoelFest…"
+msgstr ""
+
+#: templates/events.php:39
+msgid "Date de début"
+msgstr ""
+
+#: templates/events.php:39
+msgid "Heure de début"
+msgstr ""
+
+#: templates/events.php:40
+msgid "Date de fin"
+msgstr ""
+
+#: templates/events.php:40
+msgid "Heure de fin"
+msgstr ""
+
+#: templates/events.php:45
+msgid "Choisir une heure"
+msgstr ""
+
+#: templates/events.php:60
+msgid "Suivant : choisir le matériel"
+msgstr ""
+
+#: templates/events.php:66
+msgid "Choisir le matériel"
+msgstr ""
+
+#: templates/events.php:70
+msgid "Matériel associé"
+msgstr ""
+
+#: templates/events.php:73
+msgid "Aucun matériel associé pour le moment."
+msgstr ""
+
+#: templates/events.php:79
+#: templates/operations.php:127
+msgid "Remise enregistrée"
+msgstr ""
+
+#: templates/events.php:79
+#: templates/operations.php:126
+msgid "Annulée"
+msgstr ""
+
+#: templates/events.php:79
+#: templates/operations.php:128
+msgid "Réservée"
+msgstr ""
+
+#: templates/events.php:92
+msgid "Fermer"
+msgstr ""
+
+#: templates/events.php:94
+msgid "Étapes de création"
+msgstr ""
+
+#: templates/events.php:95
+msgid "1. Informations de l’évènement"
+msgstr ""
+
+#: templates/events.php:96
+msgid "2. Choix du matériel"
+msgstr ""
+
+#: templates/events.php:100
+msgid "Terminer"
+msgstr ""
+
+#: templates/filters.php:12
+msgid "Rechercher un matériel"
+msgstr ""
+
+#: templates/filters.php:27
+msgid "Filtrer"
+msgstr ""
+
+#: templates/filters.php:29
+msgid "Effacer les filtres"
+msgstr ""
+
 #: templates/inventory.php:14
-#: templates/workspace.php:52
+#: templates/workspace.php:48
 msgid "Aucun matériel dans l’inventaire."
 msgstr ""
 
@@ -512,50 +653,70 @@ msgstr ""
 msgid "Voir les opérations"
 msgstr ""
 
-#: templates/month.php:32
+#: templates/month.php:39
 msgid "Calendrier mensuel"
 msgstr ""
 
-#: templates/month.php:33
+#: templates/month.php:43
+msgid "Évènements du mois"
+msgstr ""
+
+#: templates/month-grid.php:12
+#: templates/month.php:53
 msgid "Navigation du calendrier"
 msgstr ""
 
-#: templates/month.php:35
+#: templates/month-grid.php:14
+#: templates/month.php:55
 msgid "Mois précédent"
 msgstr ""
 
-#: templates/month.php:37
+#: templates/month-grid.php:16
+#: templates/month.php:57
 msgid "Mois courant"
 msgstr ""
 
-#: templates/month.php:39
+#: templates/month-grid.php:18
+#: templates/month.php:59
 msgid "Mois suivant"
 msgstr ""
 
-#: templates/month.php:46
+#. translators: %s: event start time.
+#: templates/month-grid.php:72
+#, php-format
+msgid "Début %s"
+msgstr ""
+
+#. translators: %s: event end time.
+#: templates/month-grid.php:75
+#, php-format
+msgid "Fin %s"
+msgstr ""
+
+#: templates/month.php:66
 msgid "Les pastilles indiquent le nombre d’opérations par jour."
 msgstr ""
 
 #. translators: %s: number of operations on this day.
-#: templates/month.php:74
+#: templates/month.php:94
 #, php-format
 msgid "%s opération"
 msgid_plural "%s opérations"
 msgstr[0] ""
 msgstr[1] ""
 
-#: templates/month.php:88
+#: templates/month.php:113
 msgid "Opérations du mois"
 msgstr ""
 
 #. translators: 1: start date, 2: end date.
-#: templates/month.php:101
+#: templates/month.php:130
 #, php-format
 msgid "Du %1$s au %2$s"
 msgstr ""
 
 #. translators: %s: number of units.
-#: templates/month.php:106
+#: templates/month.php:135
 #, php-format
 msgid "%s unité"
 msgid_plural "%s unités"
@@ -563,7 +724,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: remaining quantity, 2: due date.
-#: templates/month.php:112
+#: templates/month.php:141
 #, php-format
 msgid "%1$s à rendre · retour prévu le %2$s"
 msgstr ""
@@ -585,217 +746,246 @@ msgid "Aucune modification enregistrée."
 msgstr ""
 
 #: templates/operations.php:18
-msgid "Emprunter ou réserver"
+msgid "Associer à un évènement"
 msgstr ""
 
-#: templates/operations.php:20
-msgid "Choisissez une date de début future pour réserver."
+#: templates/operations.php:22
+msgid "Créez d’abord un évènement dans la recherche de matériel. Les dates et horaires sont ceux de l’évènement."
 msgstr ""
 
-#: templates/operations.php:27
-msgid "Choisir un emprunteur"
-msgstr ""
-
-#: templates/operations.php:45
-msgid "Enregistrer le prêt"
-msgstr ""
-
-#: templates/operations.php:46
-msgid "Enregistrer la réservation"
-msgstr ""
-
-#: templates/operations.php:47
-msgid "Enregistrer la demande"
+#: templates/operations.php:37
+#: templates/workspace.php:79
+msgid "Ajouter à l’évènement"
 msgstr ""
 
 #. translators: 1: reservation number, 2: borrower name, 3: quantity, 4: start date, 5: due date.
-#: templates/operations.php:56
+#: templates/operations.php:47
 #, php-format
 msgid "Réservation n°%1$s de %2$s (%3$s), du %4$s au %5$s"
 msgstr ""
 
-#: templates/operations.php:61
+#: templates/operations.php:52
 msgid "Enregistrer la remise"
 msgstr ""
 
-#: templates/operations.php:65
+#: templates/operations.php:56
 msgid "Annuler la réservation"
 msgstr ""
 
-#: templates/operations.php:67
+#: templates/operations.php:58
 msgid "Confirmer l’annulation"
 msgstr ""
 
 #. translators: 1: loan number, 2: borrower name, 3: remaining quantity.
-#: templates/operations.php:79
+#: templates/operations.php:70
 #, php-format
 msgid "Emprunt n°%1$s de %2$s (%3$s à rendre)"
 msgstr ""
 
-#: templates/operations.php:82
+#: templates/operations.php:73
 msgid "Quantité rapportée"
 msgstr ""
 
-#: templates/operations.php:85
+#: templates/operations.php:76
 msgid "Enregistrer le retour"
 msgstr ""
 
-#: templates/operations.php:91
+#: templates/operations.php:82
 msgid "Ajuster le hors service"
 msgstr ""
 
-#: templates/operations.php:93
+#: templates/operations.php:84
 msgid "Quantité hors service"
 msgstr ""
 
-#: templates/operations.php:96
+#: templates/operations.php:87
 msgid "Motif de la modification"
 msgstr ""
 
-#: templates/operations.php:99
+#: templates/operations.php:90
 msgid "Enregistrer le hors service"
 msgstr ""
 
-#: templates/operations.php:103
+#: templates/operations.php:94
 msgid "Journal des opérations"
 msgstr ""
 
-#: templates/operations.php:105
+#: templates/operations.php:96
 msgid "Aucune opération enregistrée."
 msgstr ""
 
-#: templates/operations.php:113
+#: templates/operations.php:104
 msgid "Date (Paris)"
 msgstr ""
 
-#: templates/operations.php:114
+#: templates/operations.php:105
 msgid "Opération"
 msgstr ""
 
-#: templates/operations.php:116
+#: templates/operations.php:107
 msgid "Enregistré par"
 msgstr ""
 
-#: templates/operations.php:126
+#: templates/operations.php:117
 msgid "Rapporté"
 msgstr ""
 
 #. translators: 1: loan number, 2: borrower name, 3: start date, 4: due date, 5: status.
-#: templates/operations.php:128
+#: templates/operations.php:119
 #, php-format
 msgid "Emprunt n°%1$s de %2$s, du %3$s au %4$s (%5$s)"
 msgstr ""
 
 #. translators: %s: reservation number.
-#: templates/operations.php:131
+#: templates/operations.php:122
 #, php-format
 msgid "Remise de la réservation n°%s."
 msgstr ""
 
-#: templates/operations.php:135
-msgid "Annulée"
-msgstr ""
-
-#: templates/operations.php:136
-msgid "Remise enregistrée"
-msgstr ""
-
-#: templates/operations.php:137
-msgid "Réservée"
-msgstr ""
-
 #. translators: 1: reservation number, 2: borrower name, 3: start date, 4: due date, 5: status.
-#: templates/operations.php:140
+#: templates/operations.php:131
 #, php-format
 msgid "Réservation n°%1$s de %2$s, du %3$s au %4$s (%5$s)"
 msgstr ""
 
 #. translators: 1: reservation number, 2: borrower name.
-#: templates/operations.php:143
+#: templates/operations.php:134
 #, php-format
 msgid "Annulation de la réservation n°%1$s de %2$s"
 msgstr ""
 
 #. translators: 1: loan number, 2: borrower name.
-#: templates/operations.php:146
+#: templates/operations.php:137
 #, php-format
 msgid "Retour de l’emprunt n°%1$s de %2$s"
 msgstr ""
 
 #. translators: 1: previous out-of-service quantity, 2: new quantity, 3: reason.
-#: templates/operations.php:149
+#: templates/operations.php:140
 #, php-format
 msgid "Hors service de %1$s à %2$s. %3$s"
 msgstr ""
 
 #. translators: %s: operation quantity, which can be signed.
-#: templates/operations.php:159
+#: templates/operations.php:153
 #, php-format
 msgid "Quantité %s"
 msgstr ""
 
 #. translators: %s: name of the person who recorded an operation.
-#: templates/operations.php:161
+#: templates/operations.php:155
 #, php-format
 msgid "Enregistré par %s"
 msgstr ""
 
-#: templates/workspace.php:8
+#: templates/workspace.php:10
 msgid "Tous les matériels"
 msgstr ""
 
-#: templates/workspace.php:9
+#: templates/workspace.php:11
 msgid "Tous les zonages"
 msgstr ""
 
-#: templates/workspace.php:10
+#: templates/workspace.php:12
 msgid "Statut"
 msgstr ""
 
-#: templates/workspace.php:10
+#: templates/workspace.php:12
 msgid "Tous les statuts"
 msgstr ""
 
-#: templates/workspace.php:11
+#: templates/workspace.php:13
 msgid "Tous les emprunteurs"
 msgstr ""
 
-#: templates/workspace.php:19
+#: templates/workspace.php:23
+msgid "Recherche et réservation de matériel"
+msgstr ""
+
+#: templates/workspace.php:23
+msgid "Calendrier des réservations"
+msgstr ""
+
+#: templates/workspace.php:26
 msgid "Aller au calendrier"
 msgstr ""
 
-#: templates/workspace.php:22
+#: templates/workspace.php:34
 msgid "Catalogue"
 msgstr ""
 
-#: templates/workspace.php:41
-msgid "Filtrer"
+#: templates/workspace.php:35
+msgid "2. Rechercher et associer du matériel à l’évènement"
 msgstr ""
 
-#: templates/workspace.php:43
-msgid "Effacer les filtres"
+#: templates/workspace.php:39
+msgid "Matériel ajouté à l’évènement. Vous pouvez ajouter un autre matériel ou terminer."
 msgstr ""
 
-#: templates/workspace.php:48
+#: templates/workspace.php:44
 msgid "Le filtre par emprunteur est temporairement indisponible."
 msgstr ""
 
-#: templates/workspace.php:52
+#: templates/workspace.php:48
 msgid "Aucun matériel ne correspond aux filtres."
 msgstr ""
 
 #. translators: %s: total stock quantity.
-#: templates/workspace.php:75
+#: templates/workspace.php:71
 #, php-format
 msgid "%s en stock au total"
 msgstr ""
 
+#. translators: %s: available quantity for the event.
+#: templates/workspace.php:73
+#, php-format
+msgid "%s disponible(s) sur le créneau"
+msgstr ""
+
 #. translators: %s: material name.
-#: templates/workspace.php:77
+#: templates/workspace.php:84
 #, php-format
 msgid "Ouvrir la fiche de %s"
 msgstr ""
 
-#: templates/workspace.php:77
+#: templates/workspace.php:84
 msgid "Ouvrir la fiche"
+msgstr ""
+
+#: templates/admin-events.php:9
+msgid "Mes évènements à venir"
+msgstr ""
+
+#: templates/admin-events.php:8
+msgid "Évènement enregistré."
+msgstr ""
+
+#: templates/admin-events.php:16
+msgid "Vous n’avez aucun évènement à venir."
+msgstr ""
+
+#: src/Frontend/Operations.php
+msgid "La gestion des évènements est réservée aux administrateurs Matériel."
+msgstr ""
+
+#: src/Service/Inventory.php
+msgid "Choisissez une date et une heure de début à venir."
+msgstr ""
+
+#: templates/admin-events.php:21
+msgid "Fin"
+msgstr ""
+
+#. translators: %s: event name.
+#: templates/admin-events.php:39
+#, php-format
+msgid "Modifier l’évènement %s"
+msgstr ""
+
+#: templates/admin-events.php:40
+msgid "Modifier"
+msgstr ""
+
+#: templates/event-dialog.php:8
+msgid "Modifier l’évènement"
 msgstr ""

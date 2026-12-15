@@ -18,8 +18,227 @@
     overflow-wrap: anywhere;
 }
 
+.materiels-wp [hidden],
+#materiels-wp-settings-events [hidden] {
+    display: none !important;
+}
+
+html.mwp-modal-open {
+    overflow: hidden;
+}
+
+.mwp-event-dialog {
+    width: min(64rem, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    overflow-y: auto;
+    color: var(--mwp-ink, #1d2327);
+    background: var(--mwp-paper, #fff);
+    border: 1px solid var(--mwp-line, #c3c4c7);
+    border-radius: 1rem;
+}
+
+.mwp-event-dialog::backdrop {
+    background: rgb(10 25 19 / 60%);
+}
+
+.mwp-event-dialog-body {
+    display: grid;
+    gap: 1.25rem;
+    padding: clamp(1rem, 3vw, 2rem);
+}
+
+.materiels-wp .mwp-event-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--mwp-muted);
+}
+
+.mwp-event-steps li {
+    flex: 1 1 12rem;
+    border-bottom: 3px solid var(--mwp-line);
+    padding-block: .5rem;
+}
+
+.mwp-event-steps [aria-current="step"] {
+    color: var(--mwp-accent);
+    border-color: var(--mwp-accent);
+    font-weight: 700;
+}
+
+.mwp-event-dialog .mwp-fields > label:first-of-type {
+    flex-basis: 100%;
+}
+
+#materiels-wp-settings-events .mwp-event-dialog {
+    width: min(42rem, calc(100% - 2rem));
+}
+
+#materiels-wp-settings-events .mwp-event-dialog :is(h3, p) {
+    margin: 0;
+}
+
 .entry-content > .materiels-wp {
     max-width: var(--wp--style--global--wide-size, 72rem);
+}
+
+.materiels-wp.mwp-calendar-workspace {
+    container: mwp-calendar / inline-size;
+    max-width: none;
+    gap: .5rem;
+    padding: clamp(.5rem, 1.5vw, 1.25rem);
+}
+
+.mwp-calendar-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    padding-block-end: .25rem;
+}
+
+.mwp-calendar-header nav {
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+}
+
+.mwp-calendar-workspace .mwp-calendar-header a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding-inline: .5rem;
+    border: 1px solid var(--mwp-line);
+    border-radius: .5rem;
+    background: var(--mwp-paper);
+    font-size: .9375rem;
+    text-decoration: none;
+}
+
+.mwp-calendar-header a:hover {
+    background: #dceee4;
+}
+
+.mwp-calendar-header a span {
+    font-size: 1.75rem;
+    line-height: 1;
+}
+
+.mwp-calendar-weekdays,
+.mwp-calendar-day-number {
+    display: none;
+}
+
+.mwp-calendar-workspace .mwp-calendar-days {
+    display: grid;
+    gap: .25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mwp-calendar-day {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-content: start;
+    align-items: start;
+    gap: .375rem .5rem;
+    min-width: 0;
+    margin: 0;
+    padding: .5rem;
+    border: 1px solid var(--mwp-line);
+    border-radius: .375rem;
+    background: var(--mwp-paper);
+}
+
+.mwp-calendar-day.mwp-today {
+    border-color: var(--mwp-accent);
+    background: #edf8f2;
+}
+
+.mwp-calendar-day-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.mwp-calendar-workspace .mwp-day-count {
+    display: inline-block;
+    margin: 0;
+    padding: .1rem .35rem;
+    line-height: 1.25;
+}
+
+.materiels-wp.mwp-calendar-workspace .mwp-day-event {
+    grid-column: 2;
+    margin: 0;
+    padding: .375rem .5rem;
+    border-inline-start: .2rem solid var(--mwp-accent);
+    border-radius: .25rem;
+    background: var(--mwp-wash);
+    font-size: 1rem;
+    line-height: 1.35;
+}
+
+.mwp-calendar-workspace .mwp-day-event span {
+    display: block;
+    color: var(--mwp-muted);
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@container mwp-calendar (min-width: 46rem) {
+    .mwp-calendar-weekdays,
+    .mwp-calendar-days {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: .25rem;
+    }
+
+    .mwp-calendar-weekdays {
+        color: var(--mwp-muted);
+        font-size: .875rem;
+        font-weight: 700;
+        text-align: center;
+    }
+
+    .mwp-calendar-day:first-child {
+        grid-column-start: var(--mwp-first-column);
+    }
+
+    .mwp-calendar-day {
+        grid-template-columns: minmax(0, 1fr);
+        min-height: 4.75rem;
+    }
+
+    .mwp-calendar-day-number {
+        display: inline;
+    }
+
+    .mwp-calendar-day-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .materiels-wp.mwp-calendar-workspace .mwp-day-event {
+        grid-column: 1;
+    }
 }
 
 .materiels-wp *,
@@ -351,4 +570,11 @@
     .mwp-agenda a {
         padding-block: .45rem;
     }
+}
+.materiels-wp .mwp-day-event {
+	display: block;
+	font-size: .75rem;
+	line-height: 1.3;
+	margin-top: .35rem;
+	overflow-wrap: anywhere;
 }

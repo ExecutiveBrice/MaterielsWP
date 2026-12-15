@@ -15,37 +15,28 @@ defined( 'ABSPATH' ) || exit;
 	<?php endif; ?>
 
 	<?php if ( $can_borrow && $item['quantity'] > $item['out_of_service'] ) : ?>
-		<h4><?php esc_html_e( 'Emprunter ou réserver', 'materiels-wp' ); ?></h4>
-		<?php if ( $workspace ) : ?>
-			<p><?php esc_html_e( 'Choisissez une date de début future pour réserver.', 'materiels-wp' ); ?></p>
-		<?php endif; ?>
-		<?php self::open_form( $workspace, 'loan', $item['id'] ); ?>
-			<?php if ( $admin ) : ?>
-				<label>
-					<?php esc_html_e( 'Emprunteur', 'materiels-wp' ); ?>
-					<select name="borrower_id" required>
-						<option value=""><?php esc_html_e( 'Choisir un emprunteur', 'materiels-wp' ); ?></option>
-						<?php foreach ( $members as $member ) : ?>
-							<option value="<?php echo esc_attr( (string) $member['id'] ); ?>" <?php selected( $actor, $member['id'] ); ?>><?php echo esc_html( $member['name'] ); ?></option>
+		<h4><?php esc_html_e( 'Associer à un évènement', 'materiels-wp' ); ?></h4>
+		<?php if ( is_wp_error( $events ) ) : ?>
+			<p role="alert"><?php echo esc_html( $events->get_error_message() ); ?></p>
+		<?php else : ?>
+			<p><?php esc_html_e( 'Créez d’abord un évènement dans la recherche de matériel. Les dates et horaires sont ceux de l’évènement.', 'materiels-wp' ); ?></p>
+			<?php self::open_form( $workspace, 'loan', $item['id'] ); ?>
+				<label><?php esc_html_e( 'Évènement', 'materiels-wp' ); ?>
+					<select name="event_id" required>
+						<option value=""><?php esc_html_e( 'Choisir un évènement', 'materiels-wp' ); ?></option>
+						<?php foreach ( $events as $event ) : ?>
+							<?php if ( current_user_can( Access::BORROW, $event['borrower_id'] ) && $event['end_at'] > gmdate( 'Y-m-d H:i:s' ) ) : ?>
+								<option value="<?php echo esc_attr( (string) $event['id'] ); ?>" <?php selected( $event_id, $event['id'] ); ?>><?php echo esc_html( $event['name'] . ' · ' . str_replace( 'T', ' ', $event['start_local'] ) . ' → ' . str_replace( 'T', ' ', $event['end_local'] ) ); ?></option>
+							<?php endif; ?>
 						<?php endforeach; ?>
 					</select>
 				</label>
-			<?php endif; ?>
-			<label><?php esc_html_e( 'Quantité', 'materiels-wp' ); ?>
-				<input type="number" name="quantity" min="1" max="<?php echo esc_attr( (string) ( $item['quantity'] - $item['out_of_service'] ) ); ?>" value="1" required>
-			</label>
-			<label><?php esc_html_e( 'Début', 'materiels-wp' ); ?>
-				<input type="date" name="start_date" value="<?php echo esc_attr( $today->format( 'Y-m-d' ) ); ?>" required>
-			</label>
-			<label><?php esc_html_e( 'Retour prévu', 'materiels-wp' ); ?>
-				<input type="date" name="due_date" value="<?php echo esc_attr( $today->modify( '+1 day' )->format( 'Y-m-d' ) ); ?>" required>
-			</label>
-			<button class="button" type="submit"<?php if ( $workspace ) : ?>
-				data-mwp-today="<?php echo esc_attr( $today->format( 'Y-m-d' ) ); ?>"
-				data-mwp-loan="<?php esc_attr_e( 'Enregistrer le prêt', 'materiels-wp' ); ?>"
-				data-mwp-reservation="<?php esc_attr_e( 'Enregistrer la réservation', 'materiels-wp' ); ?>"
-			<?php endif; ?>><?php esc_html_e( 'Enregistrer la demande', 'materiels-wp' ); ?></button>
-		</form>
+				<label><?php esc_html_e( 'Quantité', 'materiels-wp' ); ?>
+					<input type="number" name="quantity" min="1" max="<?php echo esc_attr( (string) ( $item['quantity'] - $item['out_of_service'] ) ); ?>" value="1" required>
+				</label>
+				<button class="button" type="submit"><?php esc_html_e( 'Ajouter à l’évènement', 'materiels-wp' ); ?></button>
+			</form>
+		<?php endif; ?>
 	<?php endif; ?>
 
 	<?php foreach ( $reservations as $reservation ) : ?>
@@ -148,6 +139,9 @@ defined( 'ABSPATH' ) || exit;
 				/* translators: 1: previous out-of-service quantity, 2: new quantity, 3: reason. */
 				$description = sprintf( __( 'Hors service de %1$s à %2$s. %3$s', 'materiels-wp' ), number_format_i18n( $entry['previous_quantity'] ), number_format_i18n( $entry['previous_quantity'] + $entry['quantity'] ), $entry['reason'] );
 				$quantity = $entry['quantity'] > 0 ? '+' . $quantity : $quantity;
+			}
+			if ( ! empty( $entry['event_name'] ) ) {
+				$description = $entry['event_name'] . ' · ' . $description;
 			}
 			?>
 			<?php if ( $workspace ) : ?>
